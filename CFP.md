@@ -6,7 +6,7 @@
 
 ## 1. Session Title
 
-**Zero-Waste Cold Starts on OpenShift: Taming Java & AI Startup Spikes with In-Place Pod Vertical Scaling**
+**Zero-Waste Cold Starts on OpenShift: Taming Java & AI Spikes via In-Place Pod Vertical Scaling**
 
 ---
 

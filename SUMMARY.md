@@ -8,7 +8,7 @@
 
 ## 1. Project at a glance
 
-- **Title:** Zero-Waste Cold Starts on OpenShift — Taming Java & AI Startup Spikes with In-Place Pod Vertical Scaling
+- **Title:** Zero-Waste Cold Starts on OpenShift — Taming Java & AI Spikes via In-Place Pod Vertical Scaling
 - **Target:** Red Hat Summit 2027 CFP — Breakout Session (40 min), Intermediate/Advanced
 - **Speaker:** Mohiadeen Ameerkhan — Dell Technologies — Principal Software Engineer — Round Rock, Texas
 - **Links:** https://www.linkedin.com/in/mohiadeen-ameer/ · https://github.com/mohiadeen-ameer · https://scholar.google.com/citations?user=u-GiG08AAAAJ
