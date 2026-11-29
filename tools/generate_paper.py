@@ -173,7 +173,7 @@ B("Java / Spring Boot (Red Hat build of OpenJDK): classpath scanning, bean wirin
 B("AI/ML inference microservices: importing heavy C-extensions (PyTorch, Transformers) and building "
   "model graphs spike CPU before the process blocks on GPU/I/O.")
 B(".NET / Node.js services: JIT warm-up, module loading, and pool initialization show the same "
-  "short, tall CPU spike.")
+  "brief, sharp CPU spike.")
 
 H("2.2 CFS quotas and throttling", 2)
 P("Kubernetes enforces CPU limits with the Linux Completely Fair Scheduler (CFS). A pod's cgroup is "

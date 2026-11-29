@@ -36,21 +36,18 @@
 
 ## 6. Abstract (copy-paste ready)
 
-Enterprise workloads built on Spring Boot, .NET, Node.js, and Python AI frameworks share a costly
-trait: intense, short-lived CPU spikes during initialization, often several times the steady-state
-rate for under a minute, then near-idle operation. On OpenShift, platform teams face a losing
-trade-off. They can over-provision CPU to survive the startup peak and leave most of that capacity
-idle afterward, or size for steady state and accept CFS throttling, slow readiness probes, and
-delayed HPA scale-outs.
+Enterprise workloads on Spring Boot, .NET, Node.js, and Python AI frameworks share a costly trait:
+intense, short-lived CPU spikes at startup, often several times the steady-state rate, followed by
+near-idle operation. On OpenShift, teams face a losing trade-off. Over-provision CPU to survive the
+peak and most of it sits idle; size for steady state and boot suffers CFS throttling, slow readiness
+probes, and delayed HPA scale-outs.
 
 This session removes startup over-provisioning on OpenShift without evicting pods or churning nodes.
-Using Kubernetes In-Place Pod Vertical Scaling (the `pods/resize` subresource) and a startup-CPU-boost
-controller, a mutating admission webhook injects extra vCPU at pod creation, and a controller reverts
-it to the steady-state baseline as soon as the readiness probe goes green. You will learn the
-FeatureGate, SCC, and RBAC setup, how to reason about the JVM thread-pool trade-off after CPU
-scale-down, and how to tune HPA stabilization windows. We share a measured result on a real Spring
-Boot workload: a ~3× faster cold start (16.7 s vs 49.7 s, mean of 3 runs) with no pod restarts or
-evictions. The implementation is open source.
+Using In-Place Pod Vertical Scaling (the `pods/resize` subresource) and a startup-CPU-boost controller,
+a mutating webhook injects extra vCPU at pod creation, and a controller reverts it once the readiness
+probe goes green. You will learn the FeatureGate, SCC, and RBAC setup, the JVM thread-pool trade-off
+after scale-down, and HPA stabilization tuning. We share a measured result on a real Spring Boot
+workload: a ~3× faster cold start (16.7 s vs 49.7 s, mean of 3 runs) with no restarts or evictions.
 
 > **Scope note:** the benchmark is a **kind-based prototype** on Kubernetes 1.34 using a real Spring
 > Boot (JVM) workload. OpenShift is the **intended deployment context**; the OpenShift specifics
