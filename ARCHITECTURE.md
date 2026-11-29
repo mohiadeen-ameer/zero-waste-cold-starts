@@ -99,11 +99,12 @@ Content-Type: application/strategic-merge-patch+json
 
 ## Demo workload
 
-A Node.js app that performs a **fixed** amount of CPU-bound "initialization" work across four
-worker threads, then serves `/readyz` (200 once done), then idles. Because the work is fixed,
-wall-clock startup time scales inversely with the CPU available to the pod — the boosted pod
-finishes ~5.6× faster than the CFS-throttled control. It also logs the cgroup-derived CPU count
-(`ceil(cpu.max quota/period)`), mirroring the JVM's `ActiveProcessorCount` computation.
+A **real Spring Boot 3.3 (Java 21) service** — `spring-boot-starter-web` + Spring Data JPA + H2 +
+Actuator. On startup it seeds 2,000,000 reference records and warms an in-memory index (a normal
+"reference-data load + cache warm" step), then serves a REST API. Because this runs before the
+readiness state flips to `ACCEPTING_TRAFFIC`, time-to-ready includes the full boot. The JVM's
+`Runtime.availableProcessors()` (its cgroup-derived `ActiveProcessorCount`) reports `2` while
+boosted and `1` for the control pod. See [RESULTS.md](RESULTS.md) for the full benchmark.
 
 ## TLS
 

@@ -138,8 +138,8 @@ P("This paper shows how to eliminate startup over-provisioning on OpenShift with
   "node churn. Using Kubernetes In-Place Pod Vertical Scaling (the pods/resize subresource) and a "
   "startup-CPU-boost mutating admission webhook, a pod's CPU is dynamically inflated at creation and "
   "reverted to its steady-state baseline the moment its readiness probe passes — zero restarts, zero "
-  "evictions. We describe the architecture, a clean-room implementation, and a live benchmark in which "
-  "the same workload started 5.6x faster when boosted, then settled back to its original 500m limit "
+  "evictions. We describe the architecture, a clean-room implementation, and a benchmark in which a real "
+  "Spring Boot workload started ~3x faster when boosted, then settled back to its original 500m limit "
   "without a single container restart.")
 
 # =========================================================================
@@ -152,9 +152,9 @@ B("Cost of today's sizing: peak-sized pods idle ~70% of reserved vCPU; steady-st
   "CFS-throttled during boot, slowing rolling updates and HPA scale-outs.")
 B("Solution: a mutating admission webhook inflates CPU requests and limits before scheduling; a "
   "controller shrinks them back in place via pods/resize once the pod is Ready.")
-B("Proof: on a local kind cluster (Kubernetes v1.34, InPlacePodVerticalScaling enabled), a 500m "
-  "workload boosted to 2000m became Ready in ~20 s versus ~116 s unboosted — a 5.6x speedup — and was "
-  "reverted to 500m (cpu.max = 50000/100000) with zero restarts.")
+B("Proof: on a local kind cluster (Kubernetes v1.34, InPlacePodVerticalScaling enabled), a real Spring "
+  "Boot workload boosted from 500m to 2000m became Ready in 16.7 s (mean of 3) versus 49.7 s unboosted — "
+  "a ~3x speedup — and was reverted to 500m (cpu.max = 50000/100000) with zero restarts.")
 
 # =========================================================================
 # 2. PROBLEM
@@ -285,37 +285,40 @@ P("On OpenShift this ClusterRole would be bound to a ServiceAccount in the dedic
 # =========================================================================
 H("6. Live Proof of Concept and Results", 1)
 H("6.1 Environment", 2)
-B("Cluster: kind v0.30.0, Kubernetes v1.34.0 (2 nodes), containerd 2.1.3, InPlacePodVerticalScaling enabled.")
+B("Cluster: kind v0.30.0, Kubernetes v1.34.0 (2 nodes, 10 vCPU each), containerd 2.1.3, InPlacePodVerticalScaling enabled.")
 B("Controller: Node.js 22 (alpine), no third-party dependencies; TLS via self-signed CA + Secret.")
-B("Workload: a Node demo that performs a fixed amount of CPU-bound \"initialization\" work across four "
-  "worker threads, then signals ready via an HTTP readiness probe, then idles. The same image and work "
-  "amount run in both pods; only the boost label differs.")
+B("Workload: a real Spring Boot 3.3 (Java 21) + Spring Data JPA + H2 + Actuator service that seeds "
+  "2,000,000 reference records and warms an in-memory index before becoming ready.")
+B("Scope: this is a kind-based prototype. OpenShift is the intended deployment context; the OpenShift "
+  "specifics (FeatureGate/SCC/RBAC) are documented but not validated on a live OpenShift cluster.")
 
 H("6.2 Method", 2)
-P("Two deployments run identical workloads. spring-demo-boosted carries label boost: java-startup and is "
-  "inflated to 2000m by the webhook; spring-demo-control carries no boost label and stays at 500m. Both "
-  "declare a steady-state request/limit of 500m. Startup time is creation-to-Ready.")
+P("Three deployments run the same image and seed count. springboot-boosted carries boost: java-startup and "
+  "is inflated to 2000m; springboot-control stays at 500m; springboot-boosted-apc1 is boosted with "
+  "-XX:ActiveProcessorCount=1 to measure the JVM trade-off. Each ran 3 times (one at a time to avoid CPU "
+  "interference); startup time is creation-to-Ready.")
 
 H("6.3 Results", 2)
 table(
     ["Workload", "CPU during startup", "Time to Ready", "CPU after Ready", "Restarts"],
     [
-        ["Boosted (webhook + resize)", "2000m (2 vCPU)", "~20 s", "500m (cpu.max 50000/100000)", "0"],
-        ["Control (steady-state sized)", "500m (0.5 vCPU)", "~116 s", "500m", "0"],
-        ["Speedup", "", "5.6x", "", ""],
+        ["Boosted (webhook + resize)", "2000m (2 vCPU)", "16.7 s (σ 0.6)", "500m (cpu.max 50000/100000)", "0"],
+        ["Control (steady-state sized)", "500m (0.5 vCPU)", "49.7 s (σ 3.1)", "500m", "0"],
+        ["Speedup", "", "~3x", "", ""],
     ],
     widths=[2.3, 1.7, 1.3, 2.1, 1.0],
 )
-P("The boosted pod's cgroup quota was observed at cpu.max = 50000 100000 (i.e., 500m) after the release, "
-  "with restartCount = 0 and the Ready condition held True throughout — confirming a true in-place "
-  "resize with no eviction or restart.")
+P("Times are the mean of 3 runs (full mean/median/min/max/σ in Appendix A). The boosted pod's cgroup "
+  "quota was observed at cpu.max = 50000 100000 (i.e., 500m) after the release, with restartCount = 0 "
+  "and the Ready condition held True throughout — confirming a true in-place resize with no eviction "
+  "or restart.")
 
-H("6.4 Runtime thread-pool observation", 2)
-P("The demo logs the cgroup-derived CPU count exactly as the JVM computes ActiveProcessorCount "
-  "(ceil(quota/period) from cpu.max):")
-code('[0.0s] start: detected-cpus=2       # boosted to 2000m\n[19.9s] READY after 19.9s (detected-cpus=2)\n[34.9s] steady-state detected-cpus=1   # after in-place shrink to 500m\n\n# control pod (never boosted):\n[0.0s] start: detected-cpus=1\n[115.9s] READY after 115.9s (detected-cpus=1)')
-P("This is the direct analog of the JVM sizing its GC/JIT/ForkJoin pools from the boot-time quota — the "
-  "root of the thread-pool bloat pitfall addressed in Section 7.2.")
+H("6.4 What the JVM actually saw", 2)
+P("The real JVM's Runtime.availableProcessors() — the value OpenJDK derives from the cgroup cpu.max "
+  "quota to size GC/JIT/ForkJoin pools (ActiveProcessorCount) — reflected the boost:")
+code('springboot-boosted    seed start: availableProcessors=2   # 2000m boost\nspringboot-control    seed start: availableProcessors=1   # 500m\nspringboot-boosted-apc1  seed start: availableProcessors=1  # -XX:ActiveProcessorCount=1')
+P("This is the thread-pool bloat mechanism addressed in Section 7.2: pools sized from the boot-time "
+  "quota do not shrink after an in-place CPU scale-down.")
 
 # =========================================================================
 # 7. GUARDRAILS
@@ -326,14 +329,16 @@ P("Deploy the controller in a dedicated namespace (kube-startup-cpu-boost-system
   "restricted-v2 SCC. Grant a ClusterRole strictly scoped to pods, pods/resize, and startupcpuboosts — "
   "nothing else. The webhook ServiceAccount needs no pod-exec or secret-read privileges.")
 
-H("7.2 Solving JVM thread-pool bloat", 2)
-P("OpenJDK reads the cgroup CPU quota at startup to size GC and ForkJoin pools (ActiveProcessorCount). "
+H("7.2 JVM thread-pool bloat and the ActiveProcessorCount trade-off", 2)
+P("OpenJDK reads the cgroup CPU quota at startup to size GC/JIT/ForkJoin pools (ActiveProcessorCount). "
   "Since JDK-8281181 the JVM derives this from cpu.max (limits), not cpu.shares (requests). If a JVM "
-  "boots with 4 vCPU and later shrinks to 0.5 vCPU, the oversized thread pools do not shrink in place — "
+  "boots with 2 vCPU and later shrinks to 0.5 vCPU, the oversized thread pools do not shrink in place — "
   "causing context-switching overhead at steady state.")
-B("Fix: set -XX:ActiveProcessorCount=<steady-state-cores> (e.g., 1) via JAVA_TOOL_OPTIONS so the JVM "
-  "benefits from the faster boot without spawning excess runtime threads. This trades a little peak "
-  "startup speed for steady-state ergonomics; keep the boost delta modest (1–2 cores) as well.")
+B("The fix has a trade-off: -XX:ActiveProcessorCount=<steady-state-cores> caps the JVM's parallelism "
+  "during the boost as well as at steady state. In our Spring Boot benchmark it carried no measurable "
+  "startup penalty (16.3 s vs 16.7 s) because startup was dominated by single-threaded seeding; for "
+  "workloads whose startup is dominated by parallel JIT compilation it could slow boot. Measure both "
+  "before applying; keep the boost delta modest (1–2 cores) as a lighter alternative.")
 B("Always keep CPU limits intact for JVM workloads: removing limits (or booting without them) makes the "
   "JVM assume the node's total cores.")
 
@@ -380,6 +385,8 @@ P("Kube-style startup boost is the only option that both preserves existing appl
 # 9-11
 # =========================================================================
 H("9. Limitations and Future Work", 1)
+B("Kind-based prototype: results are for a single Spring Boot workload on kind/Kubernetes 1.34; OpenShift "
+  "and production workloads are the intended context but were not validated here.")
 B("CPU-only boost in this POC; memory resize and per-resource ResizePolicy are left to the platform.")
 B("Single-replica controller without leader election; production should run HA with leader election.")
 B("Duplicate-release guard is in-memory; a production controller would re-read the pod or use optimistic "
@@ -391,7 +398,8 @@ H("10. Conclusion", 1)
 P("Startup over-provisioning is a solvable problem. By combining Kubernetes In-Place Pod Vertical "
   "Scaling with a mutating admission webhook and a resize controller, OpenShift platform teams can give "
   "Java, .NET, and AI workloads the CPU they need to boot — then reclaim it the instant they become "
-  "ready. The live benchmark shows a 5.6x faster cold start with zero restarts and zero evictions, and "
+  "ready. The benchmark shows a ~3x faster cold start (real Spring Boot workload) with zero restarts and "
+  "zero evictions, and "
   "the pattern composes cleanly with OpenShift SCCs, RBAC, and HPA. For workloads that cannot adopt "
   "Quarkus and for which VPA is too slow to react, in-place startup CPU boost is the pragmatic path to "
   "zero-waste cold starts.")
@@ -421,9 +429,9 @@ kind create cluster --name coldstarts --config kind-config.yaml
 
 # 2. build + load images
 docker build -t startup-cpu-boost:local controller
-docker build -t demo-app:local app
+docker build -t springboot-demo:v1 springboot-demo
 kind load docker-image startup-cpu-boost:local --name coldstarts
-kind load docker-image demo-app:local --name coldstarts
+kind load docker-image springboot-demo:v1 --name coldstarts
 
 # 3. deploy CRD + RBAC + controller + TLS + webhook
 kubectl apply -f deploy/crd.yaml
@@ -435,13 +443,17 @@ kubectl apply -f deploy/webhook.yaml
 # 4. boost policy + demo workloads
 kubectl create namespace demo
 kubectl apply -f deploy/demo/boost-policy.yaml
-kubectl apply -f deploy/demo/app-boosted.yaml
-kubectl apply -f deploy/demo/app-control.yaml
+kubectl apply -f deploy/demo/springboot-boosted.yaml
+kubectl apply -f deploy/demo/springboot-control.yaml
 
-# 5. observe: controller logs show BOOST then RELEASE
+# 5. benchmark (3 runs each, one at a time)
+python3 tools/benchmark.py springboot-boosted 3
+python3 tools/benchmark.py springboot-control 3
+python3 tools/benchmark.py springboot-boosted-apc1 3
+
+# 6. observe: controller logs show BOOST then RELEASE
 kubectl -n kube-startup-cpu-boost-system logs -f deploy/startup-cpu-boost
-kubectl -n demo logs deploy/spring-demo-boosted
-kubectl -n demo logs deploy/spring-demo-control""")
+kubectl -n demo logs deploy/springboot-boosted""")
 
 doc.save("deliverables/zero-waste-cold-starts-paper.docx")
 print("saved deliverables/zero-waste-cold-starts-paper.docx")

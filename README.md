@@ -10,8 +10,9 @@ OpenShift — **a mutating admission webhook inflates pod CPU before scheduling,
 controller shrinks it back in place the moment readiness passes** — with **zero restarts and
 zero evictions**.
 
-> 🎯 **Measured result:** the same workload starts **5.6× faster** (20 s vs 116 s) and is
-> reverted to its 500m baseline with **0 restarts**. See [RESULTS.md](RESULTS.md).
+> 🎯 **Measured result (real Spring Boot workload):** the same app starts **~3× faster**
+> (16.7 s vs 49.7 s, mean of 3 runs) and is reverted to its 500m baseline with **0 restarts**.
+> See [RESULTS.md](RESULTS.md).
 
 ---
 
@@ -49,14 +50,14 @@ Components:
 | **StartupCPUBoost** (CRD) | Declarative policy: pod selector, target CPU, release trigger |
 | **Mutating admission webhook** | Inflates CPU at pod CREATE (before scheduling) |
 | **Resize controller** | Watches pods and shrinks CPU back via `pods/resize` on Ready |
-| **Demo app** | Bimodal CPU workload (startup spike → idle) used for the benchmark |
+| **Demo app** | Real Spring Boot (JVM) workload used for the benchmark |
 
 ## Repository layout
 
 ```
-controller/   Node.js webhook + resize controller (zero third-party deps)
-app/          Bimodal CPU demo workload (startup spike → idle)
-deploy/       CRD, RBAC, controller, webhook, boost policy, demo manifests
+controller/       Node.js webhook + resize controller (zero third-party deps)
+springboot-demo/  Real Spring Boot (JVM) benchmark workload
+deploy/           CRD, RBAC, controller, webhook, boost policy, demo manifests
 tools/        Paper/deck generators + live demo observer
 deliverables/ Red Hat Summit paper (.docx) and 16-slide diagram deck (.pptx)
 CFP.md        Complete copy-paste CFP submission
@@ -92,22 +93,26 @@ See the [paper](deliverables/zero-waste-cold-starts-paper.docx) and
 
 ## Measured results
 
-Identical workloads, same 500m steady-state sizing; only the boost label differs:
+A real Spring Boot 3.3 (Java 21) + JPA + H2 service seeding 2,000,000 records at startup, on a
+kind cluster (Kubernetes v1.34). Same image and 500m baseline; only the boost label differs.
+OpenShift is the intended deployment context (see the scope note in [RESULTS.md](RESULTS.md)).
 
-| Workload | CPU during startup | Time to Ready | CPU after Ready | Restarts |
+| Workload | CPU during startup | Time to Ready (mean of 3) | CPU after Ready | Restarts |
 | --- | --- | --- | --- | --- |
-| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **~20 s** | 500m (`cpu.max 50000/100000`) | **0** |
-| Control (500m) | 500m (0.5 vCPU) | **~116 s** | 500m | 0 |
+| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **16.7 s** (σ 0.6) | 500m (`cpu.max 50000/100000`) | **0** |
+| Control (500m) | 500m (0.5 vCPU) | **49.7 s** (σ 3.1) | 500m | 0 |
 
-**5.6× faster cold start, zero restarts, zero evictions.** The app logs the cgroup-derived CPU
-count exactly as the JVM computes `ActiveProcessorCount`: `2` during boost, `1` after the shrink.
+**~3× faster cold start, zero restarts, zero evictions.** The real JVM's
+`Runtime.availableProcessors()` reports `2` during boost and `1` for control — the
+`ActiveProcessorCount` mechanism discussed throughout.
 
 ## Production guardrails
 
 - **SCC & RBAC** — run the controller in a dedicated namespace under `restricted-v2` SCC; grant a
   ClusterRole scoped to `pods`, `pods/resize`, and `startupcpuboosts` only.
-- **JVM thread-pool bloat** — OpenJDK sizes GC/JIT/ForkJoin pools from the boot-time quota; set
-  `-XX:ActiveProcessorCount=<steady-state-cores>` so the shrink doesn't leave oversized pools.
+- **JVM thread-pool bloat** — OpenJDK sizes GC/JIT/ForkJoin pools from the boot-time quota, so a
+  shrink can leave oversized pools. `-XX:ActiveProcessorCount=<steady-state-cores>` fixes that, but
+  measure it first: in our Spring Boot test it carried no startup penalty (see [RESULTS.md](RESULTS.md)).
 - **HPA** — tune `behavior.scaleUp.stabilizationWindowSeconds` so boot bursts don't trigger
   cascading scale-outs.
 - **Memory** — boost CPU only; memory limits cannot safely shrink in place (OOM risk).

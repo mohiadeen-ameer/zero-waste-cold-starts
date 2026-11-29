@@ -3,14 +3,12 @@
 *How In-Place Pod Vertical Scaling stops you from paying for CPU you only need for 30 seconds.*
 
 Your Spring Boot service pegs 3.5 cores for 30 seconds while it scans the classpath, wires beans,
-and lets the JIT warm up. Then it idles at 0.3 cores for the next 24 hours. Your PyTorch
-inference service does the same thing while it imports Transformers and builds its model graph.
-That 30-second spike is the most expensive 30 seconds in your cluster.
+and lets the JIT warm up. Then it idles at 0.3 cores for the next 24 hours. That 30-second spike is
+the most expensive 30 seconds in your cluster.
 
 Today you have two bad options. Size the pod for the peak and you've reserved 3.5 cores that sit
-~70% idle after boot — multiplied across hundreds of pods, that's real money. Size for steady
-state and the Linux CFS throttles your pod to 0.5 cores during boot, so readiness probes crawl,
-rolling updates stall, and the HPA scales out late.
+~70% idle after boot. Size for steady state and the Linux CFS throttles your pod to 0.5 cores
+during boot, so readiness probes crawl, rolling updates stall, and the HPA scales out late.
 
 There's a third option: **give the pod the CPU it needs to boot, then take it back the moment it
 becomes ready — without a restart.** That's exactly what Kubernetes In-Place Pod Vertical Scaling
@@ -45,43 +43,51 @@ sequenceDiagram
 
 No drain. No eviction. No reconnect storm. The container never restarts.
 
-## The result
+## The result — measured on a real Spring Boot app
 
-I built a clean-room implementation (no reuse of existing startup-boost projects — just a
-mutating webhook and controller in ~300 lines of dependency-free Node.js) and ran it on a local
-`kind` cluster with Kubernetes v1.34. Two identical pods ran the same fixed amount of CPU-bound
-"initialization" work; one was boosted, one wasn't.
+I built a clean-room implementation (a mutating webhook + controller in ~300 lines of
+dependency-free Node.js) and benchmarked it against a **real Spring Boot 3.3 (Java 21) + JPA + H2**
+service that seeds 2,000,000 reference records and warms an in-memory index at startup — on a local
+`kind` cluster running Kubernetes v1.34.
+
+Three runs each (mean reported):
 
 | Workload | CPU during startup | Time to Ready | Restarts |
 | --- | --- | --- | --- |
-| Boosted (500m → 2000m → 500m) | 2 vCPU | **~20 s** | 0 |
-| Control (500m, CFS-throttled) | 0.5 vCPU | **~116 s** | 0 |
+| Boosted (500m → 2000m → 500m) | 2 vCPU | **16.7 s** (σ 0.6) | 0 |
+| Control (500m, CFS-throttled) | 0.5 vCPU | **49.7 s** (σ 3.1) | 0 |
 
-**A 5.6× faster cold start** — and after boot, the boosted pod was back at `cpu.max =
-50000/100000` (500m), with `restartCount = 0`.
+**A ~3× faster cold start** — and after boot the boosted pod was back at `cpu.max = 50000/100000`
+(500m) with `restartCount = 0`.
 
-There's a subtle detail in there worth paying attention to. The demo logs the cgroup-derived CPU
-count the way the JVM computes `ActiveProcessorCount` — `ceil(quota/period)` from `cpu.max`:
+> Scope honesty: this is a kind-based prototype, not a production OpenShift cluster. OpenShift is
+> the intended deployment context; the FeatureGate/SCC/RBAC specifics are documented but not yet
+> validated on a live OpenShift cluster.
+
+There's a subtle detail worth paying attention to. The JVM logs
+`Runtime.availableProcessors()` — the value OpenJDK uses as its `ActiveProcessorCount` to size GC,
+JIT, and ForkJoin pools:
 
 ```
-[0.0s] start: detected-cpus=2        # boosted to 2000m
-[19.9s] READY after 19.9s
-[34.9s] steady-state detected-cpus=1  # after in-place shrink to 500m
+springboot-boosted  seed start: availableProcessors=2   # 2000m boost
+springboot-control  seed start: availableProcessors=1   # 500m
 ```
 
 ## The gotchas that bite in production
 
-**JVM thread-pool bloat.** OpenJDK reads the cgroup quota at startup to size its GC, JIT, and
-ForkJoin pools. Boot with 4 vCPU and shrink to 0.5, and those pools don't shrink — you get
-context-switching overhead at steady state. The fix is explicit: set
-`-XX:ActiveProcessorCount=<steady-state-cores>` in `JAVA_TOOL_OPTIONS`.
+**JVM thread-pool bloat.** OpenJDK reads the cgroup quota at startup to size its thread pools. Boot
+with 2 vCPU and shrink to 0.5, and those pools don't shrink. The usual fix — set
+`-XX:ActiveProcessorCount=<steady-state-cores>` — *caps the JVM's parallelism during the boost
+too*. In this benchmark it carried **no measurable startup penalty** (16.3 s vs 16.7 s), because the
+startup was dominated by single-threaded work. But for workloads whose startup is dominated by
+parallel JIT compilation, pinning it low can slow boot. **Measure both for your workload.**
 
 **HPA false scale-out.** Boosted pods look like load to the autoscaler. Tune
-`behavior.scaleUp.stabilizationWindowSeconds` so a 20-second boot burst doesn't trigger a
-cascading scale-out.
+`behavior.scaleUp.stabilizationWindowSeconds` so a 20-second boot burst doesn't trigger a cascading
+scale-out.
 
-**Memory can't safely shrink.** Lower a container's memory limit below its usage and you get an
-OOM kill. Boost CPU only.
+**Memory can't safely shrink.** Lower a container's memory limit below its usage and you get an OOM
+kill. Boost CPU only.
 
 **Cluster Autoscaler.** Boosted requests make a pod temporarily "heavy," which can trigger node
 provisioning that's wasteful after the shrink. Prefer static node pools or deliberate headroom.
@@ -100,7 +106,8 @@ provisioning that's wasteful after the shrink. Prefer static node pools or delib
 git clone https://github.com/mohiadeen-ameer/zero-waste-cold-starts
 cd zero-waste-cold-starts
 make cluster && make images && make load && make deploy && make demo
-make observe
+python3 tools/benchmark.py springboot-boosted 3
+python3 tools/benchmark.py springboot-control 3
 ```
 
 The full paper, slide deck, and benchmark evidence are in the repo. If you're sizing Java or AI

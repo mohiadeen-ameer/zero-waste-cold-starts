@@ -9,7 +9,7 @@
 ## 1. Project at a glance
 
 - **Title:** Zero-Waste Cold Starts on OpenShift — Taming Java & AI Startup Spikes with In-Place Pod Vertical Scaling
-- **Target:** Red Hat Summit 2027 CFP — Breakout Session (50 min), Intermediate/Advanced
+- **Target:** Red Hat Summit 2027 CFP — Breakout Session (40 min), Intermediate/Advanced
 - **Speaker:** Mohiadeen Ameer — Dell Technologies — Principal Software Engineer — Round Rock, Texas
 - **Repo:** https://github.com/mohiadeen-ameer/zero-waste-cold-starts (public)
 - **Core idea:** a mutating admission webhook inflates a pod's CPU *requests & limits* before
@@ -22,17 +22,17 @@
 
 | File | What it is |
 | --- | --- |
-| `deliverables/zero-waste-cold-starts-paper.docx` | Technical paper (11 sections + appendix, 4 tables) |
+| `deliverables/zero-waste-cold-starts-paper.docx` | Technical paper (11 sections + appendix) |
 | `deliverables/zero-waste-cold-starts-deck.pptx` | 16-slide diagram deck (10×5.625", Google-Slides style) |
 | `CFP.md` | Complete copy-paste CFP submission |
 | `BLOG.md` | Blog post |
 | `README.md` | Project README (with mermaid diagram) |
 | `ARCHITECTURE.md` | Detailed architecture (mermaid diagrams) |
-| `RESULTS.md` | Benchmark results and raw evidence |
+| `RESULTS.md` | Benchmark results and raw evidence (Spring Boot) |
 | `controller/server.js` | From-scratch webhook + resize controller (Node.js, no deps) |
-| `app/server.js` | Bimodal CPU demo workload |
+| `springboot-demo/` | Real Spring Boot 3.3 (Java 21) benchmark workload |
 | `deploy/` | CRD, RBAC, controller, webhook, demo manifests |
-| `tools/generate_*.py` | Doc/deck generators |
+| `tools/generate_*.py`, `tools/benchmark.py` | Doc/deck generators + benchmark harness |
 
 ---
 
@@ -40,13 +40,13 @@
 
 - **In-Place Pod Vertical Scaling** (KEP-1287): alpha in Kubernetes 1.27 → beta 1.28 → enabled by
   default 1.33 → GA 1.35. Feature gate: `InPlacePodVerticalScaling`.
-- **`pods/resize` subresource** accepts PATCH/PUT; only `spec.containers[*].resources` (plus init
-  container resources and `resizePolicy`) are mutable. Progress via `PodResizePending` /
-  `PodResizeInProgress` conditions.
+- **`pods/resize` subresource** accepts PATCH/PUT; only `spec.containers[*].resources` is mutable.
+  Progress via `PodResizePending` / `PodResizeInProgress` conditions.
 - **OpenShift:** Technology Preview since 4.14; enabled via a `CustomNoUpgrade` FeatureSet in the
   `FeatureGate` object (`config.openshift.io/v1`).
 - **JVM processor count** derives from the cgroup CPU *quota* (`cpu.max`), not requests/shares —
-  JDK-8281181. Fix for post-scale-down thread bloat: `-XX:ActiveProcessorCount=<steady-state-cores>`.
+  JDK-8281181. The fix for post-scale-down thread bloat (`-XX:ActiveProcessorCount`) has a
+  **measured trade-off** (see §6 below).
 - **Memory limits cannot safely shrink** in place (OOM risk) — the POC boosts CPU only.
 - **HPA** boot bursts can cause false scale-out → tune `behavior.scaleUp.stabilizationWindowSeconds`.
 - Sources:
@@ -58,61 +58,72 @@
 
 ---
 
-## 4. Benchmark results (the numbers)
+## 4. Benchmark — real Spring Boot workload (N=3 each)
 
-Local `kind` cluster, Kubernetes **v1.34.0**, containerd 2.1.3, `InPlacePodVerticalScaling` enabled.
-Identical workloads, same 500m baseline; only the boost label differs.
+**Workload:** Spring Boot 3.3.5 (Java 21) + Spring Data JPA + H2 + Actuator, seeding **2,000,000**
+reference records and warming an in-memory index before ready. **Cluster:** kind, Kubernetes
+v1.34.0, containerd 2.1.3, `InPlacePodVerticalScaling` enabled.
 
-| Workload | CPU during startup | Time to Ready | CPU after Ready | Restarts |
+| Variant | CPU during startup | Time to Ready (pod) | App boot | `availableProcessors` |
 | --- | --- | --- | --- | --- |
-| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **~20 s** | 500m (`cpu.max 50000/100000`) | 0 |
-| Control (500m) | 500m (0.5 vCPU) | **~116 s** | 500m | 0 |
+| Boosted (500m → 2000m → 500m) | 2 vCPU | **16.7 s** (median 17.0, min 16.0, max 17.0, σ 0.6) | 13.6 s | **2** |
+| Control (500m) | 0.5 vCPU | **49.7 s** (median 49.0, min 47.0, max 53.0, σ 3.1) | 37.3 s | 1 |
+| Boosted + `-XX:ActiveProcessorCount=1` | 2 vCPU | 16.3 s (σ 0.6) | 13.7 s | 1 (forced) |
 
-**5.6× faster cold start, zero restarts, zero evictions.** The demo logs the cgroup-derived CPU
-count (JVM `ActiveProcessorCount` analog): `2` during boost → `1` after shrink.
+**Speedup ≈ 3.0× (pod) / 2.7× (app boot).** Zero restarts, zero evictions; cgroup `cpu.max =
+50000/100000` after shrink.
 
----
-
-## 5. Review checklist
-
-Please check and correct:
-
-1. **Factual accuracy** — the version history and feature-gate claims in §3 above.
-2. **Typos / grammar** — across CFP.md, BLOG.md, README.md, RESULTS.md, ARCHITECTURE.md, and the
-   paper/deck text.
-3. **CFP fit** — does `CFP.md` hit every Red Hat Summit reviewer rubric point (problem, solution,
-   takeaways, audience, level, demo, differentiators)? Is the abstract within a typical ~1,200
-   character limit? (Current abstract is longer — may need a trimmed variant.)
-4. **Consistency** — the 16-slide deck outline should match the CFP session outline; the paper,
-   blog, and results should use the same numbers (20 s vs 116 s, 5.6×).
-5. **Unsupported claims** — flag anything stated as fact without a source or without the benchmark
-   backing it.
-6. **Speaker bio** — `CFP.md` §13 is written but should be expanded with years of experience and
-   prior talks if available.
+**Scope (important):** kind-based prototype; OpenShift is the *intended* deployment context, not yet
+validated on a live OpenShift cluster. The ~3× figure is for *this* workload only.
 
 ---
 
-## 6. Known limitations (context for the reviewer)
+## 5. Reviewer objections addressed
 
-- The demo workload is **Node.js simulating JVM/AI startup** (fixed CPU-bound work), not a real
-  Spring Boot/PyTorch app. The "detected CPUs" log reads `cpu.max` the same way the JVM computes
-  `ActiveProcessorCount`.
-- The controller is **single-replica** (no leader election) and the duplicate-release guard is
-  in-memory — flagged in the paper's "Limitations" section.
-- **No pixel-level visual check** was performed on the DOCX/PPTX (the generating environment cannot
-  render images back to the model). Structure was verified programmatically.
-- The deck title slide and paper header now carry the speaker name.
+1. **Evidence vs framing** → now a real Spring Boot benchmark; CFP/README/blog/paper/deck headline
+   "~3×" for *this* workload and state OpenShift as the intended context.
+2. **More context needed** → repeated runs (N=3), mean/median/min/max/σ reported; control variance
+   (σ 3.1, first-run warm-up) disclosed.
+3. **`-XX:ActiveProcessorCount` guidance** → reworked to a *measured trade-off*: for this workload
+   it had no startup penalty (16.3 s vs 16.7 s); caveat for JIT-heavy apps added; no longer a blanket
+   recommendation.
+4. **Session duration** → corrected to a **40-minute** breakout (was 50).
+5. **Differentiator** → repositioned as *operationalizing + measuring* the pattern on OpenShift, not
+   claiming novel technique vs. Google's `kube-startup-cpu-boost`.
 
 ---
 
-## 7. Regeneration commands
+## 6. Review checklist
+
+1. **Factual accuracy** — §3 version/gate claims, §4 numbers.
+2. **Typos / grammar** across all `.md` and the paper/deck text.
+3. **CFP fit** — abstract length (current ~1,350 chars; confirm the portal's limit and trim if
+   needed), rubric points, 40-min duration.
+4. **Consistency** — the 16-slide deck, paper, blog, and results must all use 16.7 s / 49.7 s / ~3×.
+5. **Unsupported claims** — flag anything stated as fact without source/benchmark backing.
+6. **Speaker bio** — expand with years of experience and prior talks if available.
+
+---
+
+## 7. Known limitations (context for the reviewer)
+
+- Single-replica controller (no leader election); in-memory duplicate-release guard — flagged in the
+  paper's "Limitations".
+- Results are one workload on kind; not a production OpenShift cluster or a multi-workload study.
+- No pixel-level render check of the DOCX/PPTX (generating environment can't return images);
+  structure verified programmatically.
+
+---
+
+## 8. Regeneration commands
 
 ```sh
 # paper
-/Users/mj/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3 tools/generate_paper.py
-
-# 16-slide deck
-/Users/mj/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3 tools/generate_deck_detailed.py
+python3 tools/generate_paper.py
+# deck
+python3 tools/generate_deck_detailed.py
+# benchmark (after make cluster/images/load/deploy/demo)
+python3 tools/benchmark.py springboot-boosted 3
+python3 tools/benchmark.py springboot-control 3
+python3 tools/benchmark.py springboot-boosted-apc1 3
 ```
-
-Run from the repo root; outputs land in `deliverables/`.

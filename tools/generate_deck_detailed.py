@@ -192,7 +192,7 @@ rows = [
     ("Static steady-state sizing", "Throttled", "Low", "None"),
     ("OpenShift VPA", "Slow to react", "Medium (days/weeks)", "Recreate / in-place"),
     ("Node consolidation (Karpenter)", "Fast-ish", "Low", "Evictions + re-warm"),
-    ("Startup CPU boost (this talk)", "Fast (5.6×)", "Low", "None (in-place resize)"),
+    ("Startup CPU boost (this talk)", "Fast (~3×)", "Low", "None (in-place resize)"),
 ]
 tbl_shape = s.shapes.add_table(len(rows), 4, Inches(0.4), Inches(1.2), Inches(9.2), Inches(3.9))
 tbl = tbl_shape.table
@@ -314,7 +314,7 @@ card(s, 0.85, 1.2, 3.3, 1.7, "Boot @ 2 vCPU (2000m)\nclasspath scan · JIT · mo
 arrow(s, 4.15, 2.05, 4.55, 2.05)
 card(s, 4.55, 1.2, 3.3, 1.7, "ReadinessProbe passes\n→ pod Ready=True", fill=BLUE_BG, tc=BLUE, size=10)
 arrow(s, 7.85, 2.05, 8.25, 2.05)
-card(s, 8.25, 1.2, 1.3, 1.7, "5.6×\nfaster", fill=GREEN, tc=WHITE, size=12, bold=True)
+card(s, 8.25, 1.2, 1.3, 1.7, "~3×\nfaster", fill=GREEN, tc=WHITE, size=12, bold=True)
 # post-ready phase band
 card(s, 0.85, 3.4, 3.3, 1.7, "Controller shrinks to 500m\ncpu.max = 50000/100000", fill=GREEN_BG, tc=DARK, size=10)
 arrow(s, 4.15, 4.25, 4.55, 4.25)
@@ -327,7 +327,7 @@ notes(s, "Two phases: boot-time inflation, then post-ready shrink — the core l
 # SLIDE 10 — LIVE DEMO END-TO-END (sequence)
 # ========================================================================
 s = slide()
-title(s, "Live Demo — End-to-End", "kind · Kubernetes v1.34 · containerd · InPlacePodVerticalScaling")
+title(s, "Live Demo — End-to-End", "real Spring Boot workload · kind · Kubernetes v1.34 · containerd")
 seq = [
     ("CREATE", "Deployment (500m/500m, boost=java-startup)", LIGHT, DARK),
     ("WEBHOOK", "inflate → 2000m/2000m + annotations", BLUE_BG, BLUE),
@@ -343,8 +343,8 @@ for h, d, bg, fg in seq:
     if y < 4.2:
         arrow(s, 1.08, y + 0.55, 1.08, y + 0.75)
     y += 0.72
-card(s, 8.55, 1.15, 1.05, 3.8, "Boosted\nReady\nin ~20 s\n\nControl\nReady\nin ~116 s", fill=GREEN_BG, tc=GREEN, size=9.5)
-notes(s, "Real cluster run: boosted ~20s vs control ~116s.")
+card(s, 8.55, 1.15, 1.05, 3.8, "Boosted\nReady\nin 16.7 s\n\nControl\nReady\nin 49.7 s", fill=GREEN_BG, tc=GREEN, size=9.5)
+notes(s, "Real Spring Boot run (mean of 3): boosted 16.7s vs control 49.7s.")
 
 # ========================================================================
 # SLIDE 11 — BENCHMARK RESULTS
@@ -353,17 +353,17 @@ s = slide()
 title(s, "Benchmark Results", "Same workload, same 500m baseline — only the boost label differs")
 chart = CategoryChartData()
 chart.categories = ["Boosted\n(500m→2000m→500m)", "Control\n(500m)"]
-chart.add_series("Time to Ready (s)", (20, 116))
+chart.add_series("Time to Ready (s)", (16.7, 49.7))
 gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.4), Inches(1.2), Inches(4.9), Inches(3.7), chart)
 gf.chart.has_legend = False
 ser = gf.chart.plots[0].series[0]
 ser.format.fill.solid(); ser.format.fill.fore_color.rgb = GREEN
 ser.points[1].format.fill.solid(); ser.points[1].format.fill.fore_color.rgb = RED
-card(s, 0.4, 5.0, 4.9, 0.4, "5.6× faster cold start", fill=GREEN_BG, tc=GREEN, size=11, bold=True)
+card(s, 0.4, 5.0, 4.9, 0.4, "~3× faster cold start (mean of 3)", fill=GREEN_BG, tc=GREEN, size=11, bold=True)
 rows = [
     ("Metric", "Boosted", "Control"),
     ("CPU during startup", "2000m", "500m"),
-    ("Time to Ready", "~20 s", "~116 s"),
+    ("Time to Ready", "16.7 s", "49.7 s"),
     ("CPU after Ready", "500m", "500m"),
     ("Restarts", "0", "0"),
 ]
@@ -376,7 +376,7 @@ for i, row in enumerate(rows):
                 r.font.size = Pt(11)
                 if i == 0: r.font.bold = True
 card(s, 5.6, 4.5, 4.0, 0.9, "cpu.max after shrink: 50000/100000\nrestartCount = 0  ·  Ready held True", fill=LIGHT, tc=DARK, size=9.5)
-notes(s, "Measured: 5.6x faster, zero restarts, cgroup confirmed.")
+notes(s, "Real Spring Boot (N=3): 16.7s vs 49.7s (~3x), zero restarts, cgroup confirmed.")
 
 # ========================================================================
 # SLIDE 12 — JVM THREAD BLOAT
@@ -385,9 +385,9 @@ s = slide()
 title(s, "Production Gotcha #1: JVM Thread Bloat", "The JVM sizes GC/JIT/ForkJoin pools from the boot-time quota")
 cards = [
     ("OpenJDK reads cgroup", "cpu.max at startup →\nActiveProcessorCount", BLUE_BG, BLUE),
-    ("Boot at 4 vCPU", "pools sized for 4\n(GC / JIT / ForkJoin)", RED_BG, RED),
+    ("Boot at 2 vCPU", "pools sized for 2\n(GC / JIT / ForkJoin)", RED_BG, RED),
     ("Shrink to 0.5 vCPU", "pools do NOT shrink\n→ context-switching", ORANGE_BG, ORANGE),
-    ("Fix", "-XX:ActiveProcessorCount=1\n(in JAVA_TOOL_OPTIONS)", GREEN_BG, GREEN),
+    ("Fix — measured", "-XX:ActiveProcessorCount=1\n→ no startup penalty here", GREEN_BG, GREEN),
 ]
 x = 0.4
 for h, d, bg, fg in cards:
@@ -396,10 +396,10 @@ for h, d, bg, fg in cards:
         arrow(s, x + 2.2, 2.55, x + 2.6, 2.55, color=ORANGE)
     x += 2.4
 bullets(s, 0.4, 3.8, 9.2, 1.5, [
-    ("JDK-8281181:", " the JVM derives processor count from CPU limits (quota), not requests (shares).", 0),
-    ("Keep boosts modest:", " 1–2 core delta; never remove CPU limits for JVM workloads.", 0),
+    ("Trade-off:", " ActiveProcessorCount=1 caps JIT/GC parallelism during boost too — here it didn't hurt (16.3 s vs 16.7 s); measure for JIT-heavy apps.", 0),
+    ("JDK-8281181:", " the JVM derives processor count from CPU limits (quota), not requests.", 0),
 ], size=11, gap=6)
-notes(s, "Boot-time quota sizing + later shrink = thread bloat; fix with -XX:ActiveProcessorCount.")
+notes(s, "Boot-time quota sizing + shrink = thread bloat; the ActiveProcessorCount fix has a measured trade-off.")
 
 # ========================================================================
 # SLIDE 13 — HPA + MEMORY + AUTOSCALER
@@ -479,7 +479,7 @@ tf = tb.text_frame; tf.word_wrap = True
 for i, t in enumerate([
     "Decouple boot-time CPU from runtime CPU — stop sizing for the startup spike.",
     "In-place resize (pods/resize) shrinks pods with zero restarts and zero evictions.",
-    "A mutating webhook + controller delivers a 5.6× faster cold start — verified live.",
+    "A mutating webhook + controller delivers a ~3× faster cold start on a real Spring Boot workload.",
 ]):
     p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
     p.space_after = Pt(12)

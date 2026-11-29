@@ -1,83 +1,76 @@
 # Benchmark Results
 
-Full evidence for the "5.6× faster cold start" claim in the paper, deck, and blog.
+Full evidence for the cold-start measurement. **The benchmark uses a real Spring Boot (JVM)
+workload** — not a synthetic CPU loop.
 
-## Environment
+## What was measured
 
 | Item | Value |
 | --- | --- |
-| Cluster | `kind` v0.30.0, Kubernetes **v1.34.0** (2 nodes) |
-| Container runtime | containerd **2.1.3** |
+| Workload | Spring Boot 3.3.5 (Java 21) + Spring Data JPA + H2 + Actuator |
+| Startup work | Seed **2,000,000** reference records, then warm an in-memory index (by email + by region) |
+| Cluster | `kind` v0.30.0, Kubernetes **v1.34.0** (2 nodes, 10 vCPU each), containerd 2.1.3 |
 | Feature gate | `InPlacePodVerticalScaling` (default-on in 1.33+) |
-| Controller | Node.js 22 (alpine), zero third-party runtime dependencies |
-| Workload | Node.js demo: fixed CPU-bound initialization across 4 workers, then idle |
+| Controller | From-scratch webhook + resize controller (Node.js, no deps) |
+
+> **Scope disclaimer:** this is a **kind-based prototype**, not an OpenShift production cluster.
+> OpenShift is the **intended deployment context**; the OpenShift-specific claims (SCC/RBAC,
+> FeatureGate) are documented but were not validated on a live OpenShift cluster.
 
 ## Method
 
-Two Deployments run the **same image, same env, and same fixed work amount**; only the label
-differs. Both declare a steady-state request/limit of **500m**.
+Three Deployments run the **same image, same env, and same seed count**; only the label differs.
+All declare a steady-state request/limit of **500m**.
 
-- `spring-demo-boosted` carries `boost: java-startup` → the webhook inflates it to **2000m** and
-  the controller reverts it on `Ready`.
-- `spring-demo-control` carries no boost label → stays at **500m** the whole time.
+- `springboot-boosted` carries `boost: java-startup` → webhook inflates to **2000m**, controller
+  reverts to 500m on `Ready`.
+- `springboot-control` carries no boost label → stays at **500m**.
+- `springboot-boosted-apc1` = boosted + `-XX:ActiveProcessorCount=1` (to measure the JVM guidance
+  trade-off).
 
-"Time to Ready" = pod creation timestamp → `Ready=True` condition transition.
+Each variant was run **3 times** (scale 0 → 1, measure creation → `Ready`), one at a time to avoid
+CPU interference. "Time to Ready" = pod creation timestamp → `Ready=True` transition. The app also
+logs its own in-process boot time (`boot complete … total N ms`).
 
-## Results
+## Results (N=3 each)
 
-| Workload | CPU during startup | Time to Ready | CPU after Ready | Restarts |
+| Variant | CPU during startup | Time to Ready (pod) | App boot time | `availableProcessors` |
 | --- | --- | --- | --- | --- |
-| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **~20 s** | 500m | **0** |
-| Control (500m) | 500m (0.5 vCPU) | **~116 s** | 500m | 0 |
-| **Speedup** | | **5.6×** | | |
+| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **mean 16.7 s** (median 17.0, min 16.0, max 17.0, σ 0.6) | mean 13.6 s | **2** |
+| Control (500m) | 500m (0.5 vCPU) | **mean 49.7 s** (median 49.0, min 47.0, max 53.0, σ 3.1) | mean 37.3 s | 1 |
+| Boosted + `-XX:ActiveProcessorCount=1` | 2000m | mean 16.3 s (median 16.0, σ 0.6) | mean 13.7 s | 1 (forced) |
 
-## Evidence
+**Speedup ≈ 3.0× (pod time-to-ready) / 2.7× (app boot time).**
 
-### Boosted pod — cgroup quota after revert
+- The control runs show more variance (σ 3.1 s; first run 53 s — JIT/class-cache warm-up on the
+  node), so the mean is the honest headline number.
+- **Zero restarts, zero evictions** in all boosted runs: `restartCount = 0` and `Ready` held `True`
+  through the shrink.
+- After the in-place shrink the boosted pod's cgroup is `cpu.max = 50000 100000` (= 500m).
 
-```
-cpu.max: 50000 100000     # = 500m (2000m would be 200000 100000)
-nproc: 10                 # node cores; quota governs the pod, not nproc
-restartCount=0  ready=True
-```
+## What the JVM actually saw
 
-### Boosted pod — app logs (cgroup-derived CPU count = JVM ActiveProcessorCount analog)
-
-```
-[0.0s] start: workers=4 units=50000000000 detected-cpus=2
-[0.0s] http on :8080
-[19.9s] READY after 19.9s (detected-cpus=2)
-[34.9s] steady-state detected-cpus=1
-[49.9s] steady-state detected-cpus=1
-```
-
-### Control pod — app logs
+The real JVM's `Runtime.availableProcessors()` — the value that sizes GC/JIT/ForkJoin pools
+(OpenJDK's container-aware `ActiveProcessorCount` from `cpu.max`) — reflects the boost:
 
 ```
-[0.0s] start: workers=4 units=50000000000 detected-cpus=1
-[0.0s] http on :8080
-[115.9s] READY after 115.9s (detected-cpus=1)
+springboot-boosted   seed start: availableProcessors=2   # 2000m boost
+springboot-control   seed start: availableProcessors=1   # 500m
+springboot-boosted-apc1  seed start: availableProcessors=1  # forced by -XX:ActiveProcessorCount=1
 ```
 
-### Controller logs — BOOST then RELEASE
+## The `-XX:ActiveProcessorCount` trade-off (measured)
 
-```
-BOOST demo/spring-demo-boosted-... via java-startup-boost (+7 patch ops)
-RELEASE demo/spring-demo-boosted-...: CPU reverted to {"app":{"request":"500m","limit":"500m"}}
-```
+Setting `-XX:ActiveProcessorCount=1` (to the steady-state core count) did **not** measurably slow
+this workload's startup: 16.3 s vs 16.7 s (within noise). This is expected here because this
+workload's startup is dominated by **single-threaded** seeding/indexing — the boost helps by giving
+that single-threaded work a larger CPU quota (and by letting GC/JIT run on a second core), not by
+parallelizing it. So for *this* class of workload, pinning `ActiveProcessorCount` to steady state
+avoids post-shrink thread-pool bloat **without** a startup penalty.
 
-### Pod lifecycle (polled)
-
-```
-t=  0s  spring-demo-boosted  NotReady  req=2    lim=2    boost=java-startup-boost
-t= 18s  spring-demo-boosted  NotReady  req=2    lim=2    boost=java-startup-boost
-t= 22s  spring-demo-boosted  Ready     req=500m lim=500m  boost=java-startup-boost reverted=true
-...
-t=117s  spring-demo-control  Ready     req=500m lim=500m  (never boosted)
-```
-
-The boosted pod ran at `req=2` (2000m) from creation until `Ready`, then was reverted in place to
-`500m` with `reverted=true` and zero restarts.
+**Caveat:** for a workload whose startup is dominated by *parallel* JIT compilation (very large
+codebases), pinning `ActiveProcessorCount` low *would* reduce JIT parallelism and could slow boot.
+The guidance is therefore: *measure both for your workload*; do not apply the flag blindly.
 
 ## Reproduction
 
@@ -85,8 +78,10 @@ The boosted pod ran at `req=2` (2000m) from creation until `Ready`, then was rev
 git clone https://github.com/mohiadeen-ameer/zero-waste-cold-starts
 cd zero-waste-cold-starts
 make cluster && make images && make load && make deploy && make demo
-python3 tools/observe.py 240   # polls the pods and prints startup times
+python3 tools/benchmark.py springboot-boosted 3
+python3 tools/benchmark.py springboot-control 3
+python3 tools/benchmark.py springboot-boosted-apc1 3
 ```
 
-To re-tune the startup duration, change `WORK_UNITS` in
-`deploy/demo/app-boosted.yaml` and `deploy/demo/app-control.yaml` (both must match).
+To change the startup duration, edit `DEMO_SEED_CUSTOMERS` in
+`deploy/demo/springboot-*.yaml` (all three must match).
