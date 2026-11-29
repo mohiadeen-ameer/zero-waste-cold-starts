@@ -140,12 +140,16 @@ are explained as we go.
 
 ## 13. Speaker Bio
 
-**Mohiadeen Ameer** is a Principal Software Engineer at **Dell Technologies** in Round Rock, Texas,
-where he works on Kubernetes, OpenShift, and cloud-native platform engineering. His focus is
-large-scale Java and AI/ML workloads, resource optimization, and platform reliability.
+**Mohiadeen Ameer** is a Principal Software Engineer at **Dell Technologies** (Round Rock, Texas)
+with 14 years building backend and cloud platforms. He sets the technical direction for the
+distributed job orchestration engine behind Dell OpenManage Enterprise: Go microservices on k3s,
+coordinated through Kafka and backed by Valkey and PostgreSQL, running 10,000 concurrent jobs in
+production. He focuses on the parts that make platforms trustworthy: clean service boundaries,
+failure handling, secrets management, and systems that are easy to operate at 3 a.m.
 
 - LinkedIn: https://www.linkedin.com/in/mohiadeen-ameer/
 - GitHub: https://github.com/mohiadeen-ameer
+- White paper: [Visualizing OpenManage Enterprise alerts and telemetry in Grafana through Kafka](https://dl.dell.com/content/manual4185069-visualizing-openmanage-enterprise-alerts-and-telemetry-in-grafana-through-kafka.pdf)
 
 ---
 

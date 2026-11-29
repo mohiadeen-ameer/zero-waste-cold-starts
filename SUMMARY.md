@@ -102,7 +102,7 @@ validated on a live OpenShift cluster. The ~3× figure is for *this* workload on
    rubric points, 40-min duration.
 4. **Consistency** — the 16-slide deck, paper, blog, and results must all use 16.7 s / 49.7 s / ~3×.
 5. **Unsupported claims** — flag anything stated as fact without source/benchmark backing.
-6. **Speaker bio** — expand with years of experience and prior talks if available.
+6. **Speaker bio** — now includes 14 years + Dell OpenManage Enterprise + a published white paper.
 
 ---
 
