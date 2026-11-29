@@ -152,6 +152,9 @@ specializing in Kubernetes, OpenShift, and cloud-native platform engineering. He
 large-scale Java and AI/ML workloads, with a focus on resource optimization, cost efficiency, and
 platform reliability.
 
+- LinkedIn: https://www.linkedin.com/in/mohiadeen-ameer/
+- GitHub: https://github.com/mohiadeen-ameer
+
 ---
 
 ## 14. Keywords / Tags

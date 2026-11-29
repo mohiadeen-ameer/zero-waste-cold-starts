@@ -123,6 +123,12 @@ r.bold = True
 r.font.size = Pt(11)
 r.font.color.rgb = DARK
 
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+r = p.add_run("linkedin.com/in/mohiadeen-ameer  ·  github.com/mohiadeen-ameer")
+r.font.size = Pt(9.5)
+r.font.color.rgb = GRAY
+
 doc.add_paragraph()
 
 # =========================================================================
