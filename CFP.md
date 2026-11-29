@@ -127,7 +127,8 @@ are explained as we go.
 
 ## 12. Demo & Evidence
 
-- Local `kind` cluster, Kubernetes v1.34.0, containerd 2.1.3, `InPlacePodVerticalScaling` enabled.
+- Local `kind` cluster, Kubernetes v1.34.0 (`InPlacePodVerticalScaling` default-on since 1.33, GA since
+  1.35), containerd 2.1.3.
 - Workload: **real Spring Boot 3.3.5 (Java 21) + JPA + H2**, seeding 2,000,000 records and warming an
   in-memory index at startup.
 - Boost policy: 500m → 2000m, release on `Ready=True`.
@@ -148,7 +149,8 @@ with 14 years building backend and cloud platforms. He sets the technical direct
 distributed job orchestration engine behind Dell OpenManage Enterprise: Go microservices on k3s,
 coordinated through Kafka and backed by Valkey and PostgreSQL, running 10,000 concurrent jobs in
 production. He focuses on the parts that make platforms trustworthy: clean service boundaries,
-failure handling, secrets management, and systems that are easy to operate at 3 a.m.
+failure handling, secrets management, and systems that are easy to operate at 3 a.m. He has spoken at
+Conf42 Cloud Native 2026, STAI 2026, and AIC 2026.
 
 - LinkedIn: https://www.linkedin.com/in/mohiadeen-ameer/
 - GitHub: https://github.com/mohiadeen-ameer
