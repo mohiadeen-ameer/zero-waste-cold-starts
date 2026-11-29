@@ -92,9 +92,9 @@ See the [paper](deliverables/zero-waste-cold-starts-paper.docx) and
 
 ## Measured results
 
-A real Spring Boot 3.3.5 (Java 21) + JPA + H2 service seeding 2,000,000 records at startup, on a
-kind cluster (Kubernetes v1.34). Same image and 500m baseline; only the boost label differs.
-OpenShift is the intended deployment context (see the scope note in [RESULTS.md](RESULTS.md)).
+A real Spring Boot 3.3.5 (Java 21) + JPA + H2 service seeding 2,000,000 records at startup. Same
+image and 500m baseline; only the boost label differs. Validated on kind and OpenShift Local (see
+[RESULTS.md](RESULTS.md)).
 
 | Workload | CPU during startup | Time to Ready (mean of 3) | CPU after Ready | Restarts |
 | --- | --- | --- | --- | --- |
@@ -104,6 +104,8 @@ OpenShift is the intended deployment context (see the scope note in [RESULTS.md]
 **~3× faster cold start, no restarts, no evictions.** The real JVM's
 `Runtime.availableProcessors()` reports `2` during boost and `1` for control — the
 `ActiveProcessorCount` mechanism discussed throughout.
+
+**OpenShift Local 5.0** (Kubernetes 1.36, CRI-O): 20.0 s boosted vs 51.3 s control (~2.6×), zero restarts.
 
 ## Production guardrails
 

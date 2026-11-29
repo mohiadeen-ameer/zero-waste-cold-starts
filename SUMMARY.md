@@ -75,8 +75,9 @@ v1.34.0, containerd 2.1.3, `InPlacePodVerticalScaling` enabled.
 **Speedup ≈ 3.0× (pod) / 2.7× (app boot).** Zero restarts, zero evictions; cgroup `cpu.max =
 50000/100000` after shrink.
 
-**Scope (important):** kind-based prototype; OpenShift is the *intended* deployment context, not yet
-validated on a live OpenShift cluster. The ~3× figure is for *this* workload only.
+**Scope (important):** validated on kind (K8s 1.34) **and** OpenShift Local 5.0 (K8s 1.36, CRI-O,
+restricted-v2 SCC, non-root container). Speedup ~3.0× on kind, ~2.6× on OpenShift Local (single-node
+lab, not production). Figures are for *this* workload only.
 
 ---
 

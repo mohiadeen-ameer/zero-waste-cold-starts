@@ -13,10 +13,10 @@ workload** — not a synthetic CPU loop.
 | Feature gate | `InPlacePodVerticalScaling` (default-on in 1.33+) |
 | Controller | Independent webhook + resize controller (Node.js, no deps) |
 
-> **Scope disclaimer:** this is a **kind-based prototype**, not an OpenShift production cluster.
-> OpenShift is the **intended deployment context**; the OpenShift-specific claims (SCC/RBAC,
-> FeatureGate) are documented but were not validated on a live OpenShift cluster. A ready-to-run
-> OpenShift Local (CRC) validation runbook is in `openshift/VALIDATE-ON-CRC.md`.
+> **Validated on:** kind (Kubernetes 1.34) **and** OpenShift Local 5.0 (Kubernetes 1.36.5, RHCOS
+> 10.2, CRI-O). OpenShift Local is a single-node lab cluster, not a production OpenShift deployment.
+> Both environments show the same result: the webhook boosts CPU at creation and the controller
+> reverts it in place on Ready, with zero restarts and zero evictions.
 
 ## Method
 
@@ -91,6 +91,20 @@ The guidance is therefore: *measure both for your workload*; do not apply the fl
   verified).
 - `availableProcessors` is read once at startup, so the after-shrink GC/JIT behavior was not profiled
   (e.g., which GC the JVM keeps after the shrink).
+
+## OpenShift Local (CRC) validation
+
+The same benchmark was re-run on **OpenShift Local 5.0** (single node, Kubernetes 1.36.5, RHCOS 10.2,
+CRI-O), with the controller running under the default `restricted-v2` SCC as a non-root container.
+
+| Variant | CPU during startup | Time to Ready (pod) | App boot time |
+| --- | --- | --- | --- |
+| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **mean 20.0 s** (median 19.0, min 18.0, max 23.0, σ 2.6) | mean 16.1 s |
+| Control (500m) | 500m (0.5 vCPU) | **mean 51.3 s** (median 52.0, min 49.0, max 53.0, σ 2.1) | mean 40.0 s |
+
+**Speedup ≈ 2.6×** on OpenShift (vs ~3.0× on kind — OpenShift adds multus/OVN-Kubernetes and CRI-O
+overhead). The controller log shows the full `BOOST → RELEASE` lifecycle, and the boosted pod ends at
+`cpu: 500m` with `restartCount = 0`.
 
 ## Reproduction
 

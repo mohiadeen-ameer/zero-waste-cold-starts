@@ -61,9 +61,8 @@ Three runs each; means reported:
 That is a ~3× faster cold start, and after boot the boosted pod was back at `cpu.max = 50000/100000`
 (500m) with `restartCount = 0`.
 
-> Scope honesty: this is a kind-based prototype, not a production OpenShift cluster. OpenShift is the
-> intended deployment context; the FeatureGate, SCC, and RBAC specifics are documented but not yet
-> validated on a live OpenShift cluster.
+> Scope honesty: validated on kind (Kubernetes 1.34) and OpenShift Local 5.0 (Kubernetes 1.36, CRI-O).
+> OpenShift Local is a single-node lab cluster, not a production OpenShift deployment.
 
 There is a detail in those logs worth noting. The JVM logs `Runtime.availableProcessors()`, the value
 OpenJDK uses as its `ActiveProcessorCount` to size GC, JIT, and ForkJoin pools:

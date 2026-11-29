@@ -360,7 +360,7 @@ gf.chart.has_legend = False
 ser = gf.chart.plots[0].series[0]
 ser.format.fill.solid(); ser.format.fill.fore_color.rgb = GREEN
 ser.points[1].format.fill.solid(); ser.points[1].format.fill.fore_color.rgb = RED
-card(s, 0.4, 5.0, 4.9, 0.4, "~3× faster cold start (mean of 3)", fill=GREEN_BG, tc=GREEN, size=11, bold=True)
+card(s, 0.4, 5.0, 4.9, 0.4, "~3× faster (kind) · ~2.6× (OpenShift Local)", fill=GREEN_BG, tc=GREEN, size=11, bold=True)
 rows = [
     ("Metric", "Boosted", "Control"),
     ("CPU during startup", "2000m", "500m"),
@@ -377,7 +377,7 @@ for i, row in enumerate(rows):
                 r.font.size = Pt(11)
                 if i == 0: r.font.bold = True
 card(s, 5.6, 4.5, 4.0, 0.9, "cpu.max after shrink: 50000/100000\nrestartCount = 0  ·  Ready held True", fill=LIGHT, tc=DARK, size=9.5)
-notes(s, "Real Spring Boot (N=3): 16.7s vs 49.7s (~3x), zero restarts, cgroup confirmed.")
+notes(s, "Spring Boot (N=3): kind 16.7s vs 49.7s (~3x); OpenShift Local 20.0s vs 51.3s (~2.6x), zero restarts.")
 
 # ========================================================================
 # SLIDE 12 — JVM THREAD BLOAT

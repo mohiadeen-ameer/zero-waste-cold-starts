@@ -297,8 +297,8 @@ B("Cluster: kind v0.30.0, Kubernetes v1.34.0 (2 nodes, 10 vCPU each), containerd
 B("Controller: Node.js 22 (alpine), no third-party dependencies; TLS via self-signed CA + Secret.")
 B("Workload: a real Spring Boot 3.3.5 (Java 21) + Spring Data JPA + H2 + Actuator service that seeds "
   "2,000,000 reference records and warms an in-memory index before becoming ready.")
-B("Scope: this is a kind-based prototype. OpenShift is the intended deployment context; the OpenShift "
-  "specifics (FeatureGate/SCC/RBAC) are documented but not validated on a live OpenShift cluster.")
+B("Validated on kind (Kubernetes 1.34) and OpenShift Local 5.0 (Kubernetes 1.36.5, RHCOS 10.2, CRI-O). "
+  "OpenShift Local is a single-node lab cluster; multi-node production OpenShift is not yet tested.")
 
 H("6.2 Method", 2)
 P("Three deployments run the same image and seed count. springboot-boosted carries boost: java-startup and "
@@ -326,6 +326,9 @@ P("Notably, the speedup comes from the limit, not the webhook: a Burstable pod (
   "gets the fast boot. What the webhook adds is the inflated request (so the scheduler, HPA, and "
   "Cluster Autoscaler correctly account for the burst) plus the automatic revert to the steady-state "
   "limit once Ready.")
+P("The same benchmark re-run on OpenShift Local 5.0 (Kubernetes 1.36.5, RHCOS 10.2, CRI-O) with the "
+  "controller running as a non-root container under the restricted-v2 SCC shows the same behavior: "
+  "boosted 20.0 s vs control 51.3 s (mean of 3), a ~2.6x speedup, with zero restarts.")
 
 H("6.4 What the JVM actually saw", 2)
 P("The real JVM's Runtime.availableProcessors() — the value OpenJDK derives from the cgroup cpu.max "
