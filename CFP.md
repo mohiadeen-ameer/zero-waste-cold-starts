@@ -99,7 +99,7 @@ are explained as we go.
 | 4 | In-Place Pod Vertical Scaling | `pods/resize` updates Linux cgroups live, no restart |
 | 5 | Startup-CPU-boost architecture | Webhook inflates, scheduler places, readiness, controller shrinks |
 | 6 | OpenShift implementation & security | StartupCPUBoost CRD, restricted-v2 SCC, scoped RBAC |
-| 7 | **Live demo** | Real Spring Boot pod: creation, 4× CPU allocation, instant post-ready shrink |
+| 7 | **Live demo** | Real Spring Boot pod: creation, 4× CPU allocation (500m → 2000m = 2 vCPU), instant post-ready shrink |
 | 8 | Gotcha #1: JVM thread bloat | `ActiveProcessorCount` and the measured trade-off |
 | 9 | Gotcha #2: HPA & memory limits | Stabilization windows; why memory can't shrink in place |
 | 10 | Benchmark & decision matrix | Static sizing vs boost vs VPA vs Quarkus |
@@ -153,7 +153,7 @@ Native 2026, STAI 2026, and AIC 2026.
 
 - LinkedIn: https://www.linkedin.com/in/mohiadeen-ameer/
 - GitHub: https://github.com/mohiadeen-ameer
-- Google Scholar: https://scholar.google.com/citations?user=u-GiG08AAAAJ&hl=en&authuser=1
+- Google Scholar: https://scholar.google.com/citations?user=u-GiG08AAAAJ
 - White paper: [Visualizing OpenManage Enterprise alerts and telemetry in Grafana through Kafka](https://dl.dell.com/content/manual4185069-visualizing-openmanage-enterprise-alerts-and-telemetry-in-grafana-through-kafka.pdf)
 
 ---
