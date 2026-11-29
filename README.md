@@ -58,7 +58,7 @@ controller/   Node.js webhook + resize controller (zero third-party deps)
 app/          Bimodal CPU demo workload (startup spike → idle)
 deploy/       CRD, RBAC, controller, webhook, boost policy, demo manifests
 tools/        Paper/deck generators + live demo observer
-deliverables/ Red Hat Summit paper (.docx) and 12-slide deck (.pptx)
+deliverables/ Red Hat Summit paper (.docx) and 16-slide diagram deck (.pptx)
 CFP.md        Complete copy-paste CFP submission
 BLOG.md       Blog post
 RESULTS.md    Full benchmark results and raw evidence
