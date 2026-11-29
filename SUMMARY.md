@@ -85,8 +85,8 @@ lab, not production). Figures are for *this* workload only.
 
 ## 5. Reviewer objections addressed
 
-1. **Evidence vs framing** → now a real Spring Boot benchmark; CFP/README/blog/paper/deck headline
-   "~3×" for *this* workload and state OpenShift as the intended context.
+1. **Evidence vs framing** → real Spring Boot benchmark, validated on kind + OpenShift Local; the ~3×
+   figure is vs the 500m control, and the Burstable baseline (18 s) shows the speedup comes from the limit.
 2. **More context needed** → repeated runs (N=3), mean/median/min/max/σ reported; control variance
    (σ 3.1, first-run warm-up) disclosed.
 3. **`-XX:ActiveProcessorCount` guidance** → reworked to a *measured trade-off*: for this workload

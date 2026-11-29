@@ -445,7 +445,7 @@ for r_ in refs:
 # APPENDIX
 # =========================================================================
 H("Appendix A — Reproducing the Benchmark", 1)
-code("""# 1. cluster (K8s >=1.27 with the resize gate; >=1.33 has it on by default)
+code("""# 1. cluster (K8s >=1.33 — pods/resize subresource)
 kind create cluster --name coldstarts --config kind-config.yaml
 
 # 2. build + load images
