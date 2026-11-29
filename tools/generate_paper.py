@@ -116,6 +116,13 @@ r.italic = True
 r.font.size = Pt(11)
 r.font.color.rgb = GRAY
 
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+r = p.add_run("Mohiadeen Ameer  ·  Dell Technologies  ·  Principal Software Engineer  ·  Round Rock, Texas")
+r.bold = True
+r.font.size = Pt(11)
+r.font.color.rgb = DARK
+
 doc.add_paragraph()
 
 # =========================================================================

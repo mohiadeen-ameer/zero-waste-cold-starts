@@ -104,9 +104,12 @@ Platform engineers, SREs, OpenShift administrators, and performance-minded appli
 
 ---
 
-## 13. Speaker Bio (placeholder — replace)
+## 13. Speaker Bio
 
-**Your Name** is a platform engineer / architect specializing in Kubernetes and OpenShift performance. They have [N] years of experience running large Java and AI workloads on OpenShift and have spoken at [prior events].
+**Mohiadeen Ameer** is a Principal Software Engineer at **Dell Technologies** (Round Rock, Texas),
+specializing in Kubernetes, OpenShift, and cloud-native platform engineering. He works on
+large-scale Java and AI/ML workloads, with a focus on resource optimization, cost efficiency, and
+platform reliability.
 
 ---
 
