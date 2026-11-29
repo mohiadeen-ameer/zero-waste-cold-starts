@@ -30,7 +30,7 @@
 | `README.md` | Project README (with mermaid diagram) |
 | `ARCHITECTURE.md` | Detailed architecture (mermaid diagrams) |
 | `RESULTS.md` | Benchmark results and raw evidence (Spring Boot) |
-| `controller/server.js` | From-scratch webhook + resize controller (Node.js, no deps) |
+| `controller/server.js` | Independent webhook + resize controller (Node.js, no deps) |
 | `springboot-demo/` | Real Spring Boot 3.3.5 (Java 21) benchmark workload |
 | `deploy/` | CRD, RBAC, controller, webhook, demo manifests |
 | `tools/generate_*.py`, `tools/benchmark.py` | Doc/deck generators + benchmark harness |
@@ -39,12 +39,13 @@
 
 ## 3. Key technical facts (verify these are correct)
 
-- **In-Place Pod Vertical Scaling** (KEP-1287): alpha in Kubernetes 1.27 → beta 1.28 → enabled by
-  default 1.33 → GA 1.35. Feature gate: `InPlacePodVerticalScaling`.
+- **In-Place Pod Vertical Scaling** (KEP-1287): alpha in Kubernetes 1.27–1.32 → beta (enabled by
+  default) 1.33 → GA 1.35. Feature gate: `InPlacePodVerticalScaling`.
 - **`pods/resize` subresource** accepts PATCH/PUT; only `spec.containers[*].resources` is mutable.
   Progress via `PodResizePending` / `PodResizeInProgress` conditions.
-- **OpenShift:** Technology Preview since 4.14; enabled via a `CustomNoUpgrade` FeatureSet in the
-  `FeatureGate` object (`config.openshift.io/v1`).
+- **OpenShift:** Technology Preview since 4.14; on releases before it ships natively it is enabled via
+  a `CustomNoUpgrade` FeatureSet in the `FeatureGate` object (`config.openshift.io/v1`). `*NoUpgrade`
+  feature sets make the cluster permanently non-upgradeable, so use them for lab validation only.
 - **JVM processor count** derives from the cgroup CPU *quota* (`cpu.max`), not requests/shares —
   JDK-8281181. The fix for post-scale-down thread bloat (`-XX:ActiveProcessorCount`) has a
   **measured trade-off** (see §6 below).

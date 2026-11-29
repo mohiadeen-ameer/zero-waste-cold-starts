@@ -1,6 +1,6 @@
 # Architecture
 
-This document details the design of the from-scratch startup-CPU-boost controller. It shares the
+This document details the design of the startup-CPU-boost controller (an independent implementation). It shares the
 *concept* with Google's `kube-startup-cpu-boost` but shares **no code**.
 
 ## Component diagram
@@ -62,8 +62,12 @@ sequenceDiagram
 ## Mutating admission webhook
 
 - **Protocol:** HTTPS, `POST /mutate`, `admissionReviewVersions: [v1]`.
-- **Scope:** `operations: [CREATE]`, `resources: [pods]`, with a `namespaceSelector` excluding
-  `kube-system`, `kube-public`, `kube-node-lease`, and the controller's own namespace.
+- **Scope:** `operations: [CREATE]`, `resources: [pods]`, gated by an opt-in `namespaceSelector`
+  (`matchLabels: startup-cpu-boost: enabled`). Only namespaces the platform team explicitly labels are
+  intercepted, so `openshift-*`, `kube-*`, and the controller's own namespace stay out of scope.
+- **Failure policy:** `Ignore` by default (the webhook being down must never block pod creation
+  cluster-wide); switch to `Fail` only with a multi-replica (HA) controller when guaranteed boosts are
+  required.
 - **Matching:** the pod's labels are checked against each `StartupCPUBoost` in its namespace.
 - **Mutation:** a JSONPatch raises `spec.containers[i].resources.requests.cpu` and `.limits.cpu`
   (fixed target or percentage), and stores the originals plus the release policy in annotations:

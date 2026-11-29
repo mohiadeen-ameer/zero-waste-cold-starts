@@ -15,5 +15,7 @@ __pycache__/
 
 # OS / editor
 .DS_Store
+._*
+__MACOSX/
 *.swp
 springboot-demo/target/

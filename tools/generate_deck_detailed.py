@@ -146,7 +146,7 @@ bullets(s, 0.45, 1.15, 4.6, 4.0, [
     ("JVM (Red Hat build of OpenJDK):", " classpath scan, bean wiring, JIT = 3–8× steady-state CPU for 15–60 s."),
     ("AI inference:", " importing PyTorch/Transformers & building model graphs spikes CPU before GPU/I/O wait."),
     (".NET / Node.js:", " JIT warm-up + module loading show the same pattern."),
-    ("Result:", " pods sized for the spike waste ~90% of their vCPU after boot."),
+    ("Result:", " pods sized for the spike waste ~75% of their vCPU after boot."),
 ], size=11, gap=9)
 chart = CategoryChartData()
 chart.categories = ["Startup\n(~30 s)", "Steady state\n(next 24 h)"]
@@ -157,8 +157,8 @@ ser = gf.chart.plots[0].series[0]
 ser.format.fill.solid(); ser.format.fill.fore_color.rgb = RED
 gf.chart.value_axis.maximum_scale = 4
 gf.chart.value_axis.has_major_gridlines = True
-card(s, 5.35, 4.95, 4.25, 0.4, "3.5 cores for 30 s → 0.3 cores for 24 h", fill=RED_BG, tc=RED, size=10, bold=True)
-notes(s, "Spring Boot pod spiking to 3.5 cores for 30s, then 0.3 cores all day.")
+card(s, 5.35, 4.95, 4.25, 0.4, "Illustrative: 3.5 cores for 30 s, then 0.3 cores", fill=RED_BG, tc=RED, size=10, bold=True)
+notes(s, "Illustrative Spring Boot pod spiking to 3.5 cores for 30s, then 0.3 cores all day.")
 
 # ========================================================================
 # SLIDE 3 — LOSE-LOSE
@@ -166,7 +166,7 @@ notes(s, "Spring Boot pod spiking to 3.5 cores for 30s, then 0.3 cores all day."
 s = slide()
 title(s, "Challenges in Resource Allocation", "Sizing for the peak vs. the steady state — both lose")
 card(s, 0.45, 1.35, 2.85, 3.3,
-     "Peak Sizing\n\nRequests 2–4 cores to survive boot\n\n~90% of reserved vCPU sits idle post-boot",
+     "Peak Sizing\n\nRequests 2–4 cores to survive boot\n\n~75% of reserved vCPU sits idle post-boot",
      fill=ORANGE_BG, tc=DARK, size=10.5, bold=False)
 card(s, 0.45, 1.05, 2.85, 0.3, "Option A — too expensive", fill=ORANGE, tc=WHITE, size=10, bold=True)
 card(s, 3.65, 1.35, 2.85, 3.3,
@@ -189,7 +189,7 @@ s = slide()
 title(s, "Why Existing Tools Fall Short", "None of them target the 30-second startup spike")
 rows = [
     ("Strategy", "Startup", "Steady-state waste", "Disruption"),
-    ("Static peak sizing", "Fast", "High (~90% idle)", "None"),
+    ("Static peak sizing", "Fast", "High (~75% idle)", "None"),
     ("Static steady-state sizing", "Throttled", "Low", "None"),
     ("OpenShift VPA", "Slow to react", "Medium (days/weeks)", "Recreate / in-place"),
     ("Node consolidation (Karpenter)", "Fast-ish", "Low", "Evictions + re-warm"),
@@ -228,8 +228,8 @@ for h, d, bg, fg in cards:
         arrow(s, x + 2.15, 2.45, x + 2.55, 2.45, color=DARK)
     x += 2.4
 bullets(s, 0.4, 3.7, 9.2, 1.7, [
-    ("History:", " alpha 1.27 → beta 1.28 → default-on 1.33 → GA 1.35.", 0),
-    ("OpenShift:", " Technology Preview since 4.14 via FeatureGate (CustomNoUpgrade FeatureSet).", 0),
+    ("History:", " alpha 1.27–1.32 → beta (default-on) 1.33 → GA 1.35.", 0),
+    ("OpenShift:", " Technology Preview since 4.14; *NoUpgrade gate for labs only, native on 1.33+ rebases.", 0),
     ("Progress:", " tracked by PodResizePending / PodResizeInProgress conditions — not restarts.", 0),
 ], size=11, gap=6)
 notes(s, "The /resize subresource accepts only container resources; the kubelet actuates via CRI into cgroups.")

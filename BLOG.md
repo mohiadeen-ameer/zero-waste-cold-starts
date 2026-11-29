@@ -2,7 +2,7 @@
 
 *How In-Place Pod Vertical Scaling stops you from paying for CPU you only need for 30 seconds.*
 
-A Spring Boot service can peg 3.5 cores for 30 seconds while it scans the classpath, wires beans, and
+A Spring Boot service might peg 3.5 cores for 30 seconds while it scans the classpath, wires beans, and
 lets the JIT warm up, then idle at 0.3 cores for the rest of the day. A PyTorch inference service
 does something similar while it imports Transformers and builds a model graph. That startup spike is
 the most expensive half-minute in your cluster.
@@ -46,8 +46,8 @@ No drain, no eviction, no reconnect storm. The container is never restarted.
 
 ## The result, measured on a real Spring Boot app
 
-I built a clean-room implementation (a mutating webhook and controller in ~370 lines of
-dependency-free Node.js) and benchmarked it against a real Spring Boot 3.3.5 (Java 21) + JPA + H2
+I built an implementation that follows Google's `kube-startup-cpu-boost` pattern (a mutating webhook
+and controller in ~370 lines of dependency-free Node.js) and benchmarked it against a real Spring Boot 3.3.5 (Java 21) + JPA + H2
 service that seeds 2,000,000 reference records and warms an in-memory index at startup, on a local
 `kind` cluster running Kubernetes v1.34.
 

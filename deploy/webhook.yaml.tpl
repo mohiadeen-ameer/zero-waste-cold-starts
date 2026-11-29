@@ -8,7 +8,7 @@ webhooks:
     sideEffects: None
     timeoutSeconds: 10
     reinvocationPolicy: Never
-    failurePolicy: Fail
+    failurePolicy: Ignore  # use "Fail" only for guaranteed boosts with an HA (multi-replica) controller
     clientConfig:
       service:
         namespace: kube-startup-cpu-boost-system
@@ -22,12 +22,8 @@ webhooks:
         apiVersions: ["v1"]
         resources: ["pods"]
         scope: "*"
+    # Opt-in per namespace: label a namespace `startup-cpu-boost: enabled` to enable boosting there.
+    # This automatically keeps openshift-*, kube-*, and the controller's own namespace out of scope.
     namespaceSelector:
-      matchExpressions:
-        - key: kubernetes.io/metadata.name
-          operator: NotIn
-          values:
-            - kube-system
-            - kube-public
-            - kube-node-lease
-            - kube-startup-cpu-boost-system
+      matchLabels:
+        startup-cpu-boost: enabled

@@ -43,15 +43,17 @@ peak and most of it sits idle; size for steady state and boot suffers CFS thrott
 probes, and delayed HPA scale-outs.
 
 This session removes startup over-provisioning on OpenShift without evicting pods or churning nodes.
-Using In-Place Pod Vertical Scaling (the `pods/resize` subresource) and a startup-CPU-boost controller,
-a mutating webhook injects extra vCPU at pod creation, and a controller reverts it once the readiness
-probe goes green. You will learn the FeatureGate, SCC, and RBAC setup, the JVM thread-pool trade-off
-after scale-down, and HPA stabilization tuning. We share a measured result on a real Spring Boot
-workload: a ~3× faster cold start (16.7 s vs 49.7 s, mean of 3 runs) with no restarts or evictions.
+It adapts the startup-CPU-boost pattern popularized by Google's `kube-startup-cpu-boost` to OpenShift,
+using In-Place Pod Vertical Scaling (the `pods/resize` subresource): a mutating webhook injects extra
+vCPU at pod creation, and a controller reverts it once the readiness probe goes green. You will learn
+the FeatureGate, SCC, and RBAC setup, the JVM thread-pool trade-off after scale-down, and HPA
+stabilization tuning. We share a measured result on a real Spring Boot workload: a ~3× faster cold
+start (16.7 s vs 49.7 s, mean of 3 runs) with no restarts or evictions.
 
 > **Scope note:** the benchmark is a **kind-based prototype** on Kubernetes 1.34 using a real Spring
-> Boot (JVM) workload. OpenShift is the **intended deployment context**; the OpenShift specifics
-> (FeatureGate/SCC/RBAC) are documented but not yet validated on a live OpenShift cluster.
+> Boot (JVM) workload; Python AI frameworks show the same startup spike but were not benchmarked.
+> OpenShift is the **intended deployment context**; the OpenShift specifics (FeatureGate/SCC/RBAC) are
+> documented but not yet validated on a live OpenShift cluster.
 
 ---
 
@@ -92,7 +94,7 @@ are explained as we go.
 | # | Section | Focus |
 |---|---------|-------|
 | 1 | The bimodal resource problem | Spring Boot/AI pods spike to several cores for 30 s, then idle for hours (illustrative) |
-| 2 | The operational lose-lose | Peak sizing leaves ~90% of reserved vCPU idle; steady-state sizing causes CFS throttling |
+| 2 | The operational lose-lose | Peak sizing leaves ~75% of reserved vCPU idle; steady-state sizing causes CFS throttling |
 | 3 | Why node consolidation isn't enough | Evictions break stateful and long-lived connections |
 | 4 | In-Place Pod Vertical Scaling | `pods/resize` updates Linux cgroups live, no restart |
 | 5 | Startup-CPU-boost architecture | Webhook inflates, scheduler places, readiness, controller shrinks |

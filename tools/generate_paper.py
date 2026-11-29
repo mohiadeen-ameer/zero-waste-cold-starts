@@ -111,7 +111,7 @@ r.font.color.rgb = DARK
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 r = p.add_run("Technical Paper — Red Hat Summit 2027 CFP\n"
-              "With a from-scratch proof of concept, containerized and run on a local Kubernetes cluster")
+              "With a proof of concept, containerized and run on a local Kubernetes cluster")
 r.italic = True
 r.font.size = Pt(11)
 r.font.color.rgb = GRAY
@@ -144,7 +144,8 @@ P("This paper shows how to eliminate startup over-provisioning on OpenShift with
   "node churn. Using Kubernetes In-Place Pod Vertical Scaling (the pods/resize subresource) and a "
   "startup-CPU-boost mutating admission webhook, a pod's CPU is dynamically inflated at creation and "
   "reverted to its steady-state baseline the moment its readiness probe passes — zero restarts, zero "
-  "evictions. We describe the architecture, a clean-room implementation, and a benchmark in which a real "
+  "evictions. We describe the architecture, an independent implementation of the startup-CPU-boost "
+  "pattern, and a benchmark in which a real "
   "Spring Boot workload started ~3x faster when boosted, then settled back to its original 500m limit "
   "without a single container restart.")
 
@@ -154,7 +155,7 @@ P("This paper shows how to eliminate startup over-provisioning on OpenShift with
 H("1. Executive Summary", 1)
 B("Problem: modern runtimes (Spring Boot/OpenJDK, .NET, Node.js, PyTorch) show bimodal CPU — a 3x–8x "
   "burst for 15–60 s at startup, then near-idle steady state.")
-B("Cost of today's sizing: peak-sized pods idle ~90% of reserved vCPU; steady-state-sized pods are "
+B("Cost of today's sizing: peak-sized pods idle ~75% of reserved vCPU; steady-state-sized pods are "
   "CFS-throttled during boot, slowing rolling updates and HPA scale-outs.")
 B("Solution: a mutating admission webhook inflates CPU requests and limits before scheduling; a "
   "controller shrinks them back in place via pods/resize once the pod is Ready.")
@@ -185,7 +186,7 @@ H("2.3 The sizing lose-lose", 2)
 table(
     ["Sizing strategy", "Startup behavior", "Steady-state cost"],
     [
-        ["Peak-sized (e.g., 2 cores)", "Boots fast, no throttle", "~90% of reserved vCPU idle after boot"],
+        ["Peak-sized (e.g., 2 cores)", "Boots fast, no throttle", "~75% of reserved vCPU idle after boot"],
         ["Steady-state-sized (e.g., 500m)", "Severely CFS-throttled; slow readiness; HPA lags", "Efficient at runtime"],
         ["In-place boost (this paper)", "Boots fast (boosted), then shrinks", "Idle vCPU reclaimed; no eviction"],
     ],
@@ -209,16 +210,17 @@ H("3.2 Feature gate and version history", 2)
 table(
     ["Release", "Stage", "Notes"],
     [
-        ["Kubernetes 1.27", "Alpha", "Feature gate InPlacePodVerticalScaling (opt-in)"],
-        ["Kubernetes 1.28", "Beta", "Still opt-in via feature gate"],
+        ["Kubernetes 1.27–1.32", "Alpha", "Feature gate InPlacePodVerticalScaling (opt-in)"],
         ["Kubernetes 1.33", "Beta (default on)", "Enabled by default; /resize subresource"],
         ["Kubernetes 1.35", "GA", "Stable"],
     ],
     widths=[1.6, 1.6, 3.8],
 )
-P("On OpenShift, the feature is available as a Technology Preview since 4.14 and is enabled by applying "
-  "a CustomNoUpgrade FeatureSet containing the InPlacePodVerticalScaling FeatureGate to the cluster's "
-  "FeatureGate object (config.openshift.io/v1).")
+P("On OpenShift, the feature is available as a Technology Preview since 4.14. On releases before it "
+  "ships natively, it is enabled by adding InPlacePodVerticalScaling to a CustomNoUpgrade FeatureSet in "
+  "the FeatureGate object (config.openshift.io/v1); note that *NoUpgrade feature sets make the cluster "
+  "permanently non-upgradeable, so use them only for lab validation. Current releases rebased on "
+  "Kubernetes 1.33+ need no unsupported feature gate.")
 
 H("3.3 The pods/resize subresource", 2)
 P("Resource changes are accepted only through the /resize subresource, which supports the Update and "
@@ -261,11 +263,11 @@ code('Deployment (500m/500m)\n      |  CREATE pod\n      v\nMutating webhook  --
 # =========================================================================
 # 5. IMPLEMENTATION
 # =========================================================================
-H("5. Clean-Room Implementation", 1)
-P("The proof of concept was written from scratch (no reuse of existing startup-boost projects). It is a "
-  "single Node.js process — no third-party runtime dependencies — that serves the HTTPS webhook and runs "
-  "the reconcile loop. The controller talks to the API server with its ServiceAccount token and trusts "
-  "the in-cluster CA via NODE_EXTRA_CA_CERTS.")
+H("5. Implementation", 1)
+P("The controller is an independent Node.js implementation of the startup-CPU-boost pattern (also "
+  "implemented by Google's kube-startup-cpu-boost). It is a single Node.js process with no third-party "
+  "runtime dependencies that serves the HTTPS webhook and runs the reconcile loop. It talks to the API "
+  "server with its ServiceAccount token and trusts the in-cluster CA via NODE_EXTRA_CA_CERTS.")
 H("5.1 Webhook: JSONPatch and annotations", 2)
 P("For each matched container the webhook replaces requests.cpu and limits.cpu and stores the original "
   "values plus the release policy in annotations:")
@@ -310,14 +312,20 @@ table(
     [
         ["Boosted (webhook + resize)", "2000m (2 vCPU)", "16.7 s (σ 0.6)", "500m (cpu.max 50000/100000)", "0"],
         ["Control (steady-state sized)", "500m (0.5 vCPU)", "49.7 s (σ 3.1)", "500m", "0"],
+        ["Burstable (500m req / 2000m lim, no webhook)", "2000m (2 vCPU)", "18.0 s (σ 0.0)", "2000m (no revert)", "0"],
         ["Speedup", "", "~3x", "", ""],
     ],
     widths=[2.3, 1.7, 1.3, 2.1, 1.0],
 )
 P("Times are the mean of 3 runs (full mean/median/min/max/σ in Appendix A). The boosted pod's cgroup "
-  "quota was observed at cpu.max = 50000 100000 (i.e., 500m) after the release, with restartCount = 0 "
+  "quota was observed at cpu.max = 50000/100000 (i.e., 500m) after the release, with restartCount = 0 "
   "and the Ready condition held True throughout — confirming a true in-place resize with no eviction "
   "or restart.")
+P("Notably, the speedup comes from the limit, not the webhook: a Burstable pod (500m request, 2000m "
+  "limit, no webhook) started in 18.0 s, essentially matching the boosted pod. A high CPU limit alone "
+  "gets the fast boot. What the webhook adds is the inflated request (so the scheduler, HPA, and "
+  "Cluster Autoscaler correctly account for the burst) plus the automatic revert to the steady-state "
+  "limit once Ready.")
 
 H("6.4 What the JVM actually saw", 2)
 P("The real JVM's Runtime.availableProcessors() — the value OpenJDK derives from the cgroup cpu.max "
@@ -384,7 +392,9 @@ table(
 )
 P("Kube-style startup boost is the only option that both preserves existing application binaries and "
   "resizes a pod in place with zero eviction. VPA targets the wrong time scale (30-second spikes vs "
-  "multi-day trends), and Quarkus requires code/architecture changes that are not always feasible.")
+  "multi-day trends), and Quarkus requires code/architecture changes that are not always feasible. "
+  "Note: Google's managed VPA on GKE now ships a native startupBoost option; OpenShift VPA does not, "
+  "so this pattern is the equivalent on OpenShift.")
 
 # =========================================================================
 # 9-11
@@ -392,6 +402,8 @@ P("Kube-style startup boost is the only option that both preserves existing appl
 H("9. Limitations and Future Work", 1)
 B("Kind-based prototype: results are for a single Spring Boot workload on kind/Kubernetes 1.34; OpenShift "
   "and production workloads are the intended context but were not validated here.")
+B("One pod per variant, run in isolation; no concurrent scale-out test and no post-shrink latency "
+  "measurement. Time-to-ready is sampled at 1 s (readiness probe period).")
 B("CPU-only boost in this POC; memory resize and per-resource ResizePolicy are left to the platform.")
 B("Single-replica controller without leader election; production should run HA with leader election.")
 B("Duplicate-release guard is in-memory; a production controller would re-read the pod or use optimistic "

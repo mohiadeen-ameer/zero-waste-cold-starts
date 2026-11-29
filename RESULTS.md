@@ -11,7 +11,7 @@ workload** — not a synthetic CPU loop.
 | Startup work | Seed **2,000,000** reference records, then warm an in-memory index (by email + by region) |
 | Cluster | `kind` v0.30.0, Kubernetes **v1.34.0** (2 nodes, 10 vCPU each), containerd 2.1.3 |
 | Feature gate | `InPlacePodVerticalScaling` (default-on in 1.33+) |
-| Controller | From-scratch webhook + resize controller (Node.js, no deps) |
+| Controller | Independent webhook + resize controller (Node.js, no deps) |
 
 > **Scope disclaimer:** this is a **kind-based prototype**, not an OpenShift production cluster.
 > OpenShift is the **intended deployment context**; the OpenShift-specific claims (SCC/RBAC,
@@ -27,6 +27,8 @@ All declare a steady-state request/limit of **500m**.
 - `springboot-control` carries no boost label → stays at **500m**.
 - `springboot-boosted-apc1` = boosted + `-XX:ActiveProcessorCount=1` (to measure the JVM guidance
   trade-off).
+- `springboot-burstable` = request 500m, limit 2000m, no webhook (the "just raise the limit"
+  alternative that needs no custom controller).
 
 Each variant was run **3 times** (scale 0 → 1, measure creation → `Ready`), one at a time to avoid
 CPU interference. "Time to Ready" = pod creation timestamp → `Ready=True` transition. The app also
@@ -38,9 +40,17 @@ logs its own in-process boot time (`boot complete … total N ms`).
 | --- | --- | --- | --- | --- |
 | Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **mean 16.7 s** (median 17.0, min 16.0, max 17.0, σ 0.6) | mean 13.6 s | **2** |
 | Control (500m) | 500m (0.5 vCPU) | **mean 49.7 s** (median 49.0, min 47.0, max 53.0, σ 3.1) | mean 37.3 s | 1 |
+| Burstable (req 500m / lim 2000m, no webhook) | 2000m (2 vCPU) | **mean 18.0 s** (σ 0.0) | mean 14.6 s | 1 |
 | Boosted + `-XX:ActiveProcessorCount=1` | 2000m | mean 16.3 s (median 16.0, σ 0.6) | mean 13.7 s | 1 (forced) |
 
 **Speedup ≈ 3.0× (pod time-to-ready) / 2.7× (app boot time).**
+
+**The speedup comes from the limit, not the webhook.** The Burstable pod (request 500m, limit 2000m,
+no webhook) starts in 18.0 s, essentially matching the boosted pod (16.7 s). So a high CPU *limit*
+alone gets the fast boot. What the webhook adds is the inflated **request** — so the scheduler, HPA,
+and Cluster Autoscaler correctly account for the burst instead of over-committing a node — plus the
+automatic revert to the steady-state limit once Ready. Without the webhook, a Burstable pod keeps its
+2 vCPU limit permanently and its 500m request under-reports the burst to the scheduler.
 
 - The control runs show more variance (σ 3.1 s; first run 53 s — JIT/class-cache warm-up on the
   node), so the mean is the honest headline number.
@@ -62,7 +72,8 @@ springboot-boosted-apc1  seed start: availableProcessors=1  # forced by -XX:Acti
 ## The `-XX:ActiveProcessorCount` trade-off (measured)
 
 Setting `-XX:ActiveProcessorCount=1` (to the steady-state core count) did **not** measurably slow
-this workload's startup: 16.3 s vs 16.7 s (within noise). This is expected here because this
+this workload's startup: 16.3 s vs 16.7 s. (The readiness probe samples at 1 s, so a 0.4 s difference
+is below the measurement resolution.) This is expected here because this
 workload's startup is dominated by **single-threaded** seeding/indexing — the boost helps by giving
 that single-threaded work a larger CPU quota (and by letting GC/JIT run on a second core), not by
 parallelizing it. So for *this* class of workload, pinning `ActiveProcessorCount` to steady state
@@ -71,6 +82,14 @@ avoids post-shrink thread-pool bloat **without** a startup penalty.
 **Caveat:** for a workload whose startup is dominated by *parallel* JIT compilation (very large
 codebases), pinning `ActiveProcessorCount` low *would* reduce JIT parallelism and could slow boot.
 The guidance is therefore: *measure both for your workload*; do not apply the flag blindly.
+
+## Limitations
+
+- One pod per variant, run in isolation; no concurrent scale-out test (the HPA/rollout scenario).
+- No steady-state latency or CPU measurement after the shrink (only `cpu.max` and restart count were
+  verified).
+- `availableProcessors` is read once at startup, so the after-shrink GC/JIT behavior was not profiled
+  (e.g., which GC the JVM keeps after the shrink).
 
 ## Reproduction
 

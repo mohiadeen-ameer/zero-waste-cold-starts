@@ -29,13 +29,16 @@ deploy:
 ## Deploy the boost policy and the Spring Boot demo workloads (scaled to 0)
 demo:
 	kubectl create namespace $(DEMO_NS) --dry-run=client -o yaml | kubectl apply -f -
+	kubectl label namespace $(DEMO_NS) startup-cpu-boost=enabled --overwrite
 	kubectl apply -f deploy/demo/boost-policy.yaml
 	kubectl apply -f deploy/demo/springboot-boosted.yaml
 	kubectl apply -f deploy/demo/springboot-control.yaml
 	kubectl apply -f deploy/demo/springboot-boosted-apc1.yaml
+	kubectl apply -f deploy/demo/springboot-burstable.yaml
 	kubectl -n $(DEMO_NS) scale deployment/springboot-boosted --replicas=0
 	kubectl -n $(DEMO_NS) scale deployment/springboot-control --replicas=0
 	kubectl -n $(DEMO_NS) scale deployment/springboot-boosted-apc1 --replicas=0
+	kubectl -n $(DEMO_NS) scale deployment/springboot-burstable --replicas=0
 
 ## Benchmark (3 runs each, one at a time)
 bench:

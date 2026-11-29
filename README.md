@@ -4,7 +4,7 @@
 
 Enterprise Java (Spring Boot / Red Hat build of OpenJDK), .NET, Node.js, and Python AI
 workloads need a large CPU burst for 15 to 60 seconds at startup, then sit nearly idle. Sizing
-pods for the peak leaves ~90% of reserved vCPU idle; sizing for steady state causes CFS
+pods for the peak leaves ~75% of reserved vCPU idle; sizing for steady state causes CFS
 throttling and slow scale-outs. This project decouples boot-time CPU from runtime CPU: a
 mutating admission webhook inflates pod CPU before scheduling, and a controller shrinks it
 back in place once readiness passes. No pod is restarted or evicted.
@@ -120,9 +120,11 @@ OpenShift is the intended deployment context (see the scope note in [RESULTS.md]
 
 ## Kubernetes feature gate
 
-In-place resize requires `InPlacePodVerticalScaling` (alpha 1.27 → beta 1.28 → default-on 1.33 →
-GA 1.35). On OpenShift, enable it via a `CustomNoUpgrade` FeatureSet in the `FeatureGate` object.
-This repo enables it on kind via `kind-config.yaml`.
+In-place resize requires `InPlacePodVerticalScaling` (alpha 1.27–1.32 → beta, default-on, 1.33 →
+GA 1.35). On OpenShift it is a Technology Preview from 4.14; on releases before it ships natively, it
+is enabled by adding `InPlacePodVerticalScaling` to a `CustomNoUpgrade` FeatureSet in the `FeatureGate`
+object. `*NoUpgrade` feature sets make the cluster permanently non-upgradeable, so use them only for
+lab validation. This repo enables the gate on kind via `kind-config.yaml`.
 
 ## License
 
