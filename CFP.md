@@ -53,7 +53,8 @@ start (16.7 s vs 49.7 s, mean of 3 runs) with no restarts or evictions.
 > **Scope note:** the benchmark is a **kind-based prototype** on Kubernetes 1.34 using a real Spring
 > Boot (JVM) workload; Python AI frameworks show the same startup spike but were not benchmarked.
 > OpenShift is the **intended deployment context**; the OpenShift specifics (FeatureGate/SCC/RBAC) are
-> documented but not yet validated on a live OpenShift cluster.
+> documented but not yet validated on a live OpenShift cluster. A ready-to-run OpenShift Local (CRC)
+> validation runbook is in `openshift/`.
 
 ---
 
@@ -146,13 +147,14 @@ are explained as we go.
 
 ## 13. Speaker Bio
 
-**Mohiadeen Ameer** is a Principal Software Engineer at **Dell Technologies** (Round Rock, Texas)
+**Mohiadeen Ameerkhan** is a Principal Software Engineer at **Dell Technologies** (Round Rock, Texas)
 with 14 years building backend and cloud platforms. He sets the technical direction for the
 distributed job orchestration engine behind Dell OpenManage Enterprise: Go microservices on k3s,
 coordinated through Kafka and backed by Valkey and PostgreSQL, running 10,000 concurrent jobs in
-production. He focuses on the parts that make platforms trustworthy: clean service boundaries,
-failure handling, secrets management, and systems that are easy to operate at 3 a.m. He has spoken at
-Conf42 Cloud Native 2026, STAI 2026, and AIC 2026.
+production. He has also built and operated Java services and Python AI workloads on OpenShift. He
+focuses on the parts that make platforms trustworthy: clean service boundaries, failure handling,
+secrets management, and systems that are easy to operate at 3 a.m. He has spoken at Conf42 Cloud
+Native 2026, STAI 2026, and AIC 2026.
 
 - LinkedIn: https://www.linkedin.com/in/mohiadeen-ameer/
 - GitHub: https://github.com/mohiadeen-ameer

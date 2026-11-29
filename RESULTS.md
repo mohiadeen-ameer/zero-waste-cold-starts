@@ -15,7 +15,8 @@ workload** — not a synthetic CPU loop.
 
 > **Scope disclaimer:** this is a **kind-based prototype**, not an OpenShift production cluster.
 > OpenShift is the **intended deployment context**; the OpenShift-specific claims (SCC/RBAC,
-> FeatureGate) are documented but were not validated on a live OpenShift cluster.
+> FeatureGate) are documented but were not validated on a live OpenShift cluster. A ready-to-run
+> OpenShift Local (CRC) validation runbook is in `openshift/VALIDATE-ON-CRC.md`.
 
 ## Method
 

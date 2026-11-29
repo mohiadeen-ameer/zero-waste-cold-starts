@@ -129,7 +129,7 @@ r.font.size = Pt(17); r.font.color.rgb = RGBColor(0xE0, 0xE0, 0xE0)
 tb = s.shapes.add_textbox(Inches(0.7), Inches(4.35), Inches(8.8), Inches(1.0))
 tf = tb.text_frame
 for i, line_ in enumerate(["Red Hat Summit 2027  ·  Breakout Session",
-                           "Mohiadeen Ameer  ·  Dell Technologies  ·  Principal Software Engineer",
+                           "Mohiadeen Ameerkhan  ·  Dell Technologies  ·  Principal Software Engineer",
                            "Round Rock, Texas",
                            "linkedin.com/in/mohiadeen-ameer  ·  github.com/mohiadeen-ameer"]):
     p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
