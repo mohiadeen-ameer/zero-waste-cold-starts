@@ -111,6 +111,9 @@ Burstable pod (no webhook) starts in 18.0 s, nearly matching the boosted pod. Th
 inflated *request* (correct scheduler/HPA/autoscaler accounting) plus the automatic revert to 500m on
 Ready. No restarts, no evictions.
 
+**Python AI (spaCy NLP, FastAPI):** 18.3 s boosted vs 30.7 s control (~1.7×) — same startup spike,
+smaller gain because Python's GIL caps parallelism.
+
 **OpenShift Local 5.0** (Kubernetes 1.36, CRI-O): 20.0 s boosted vs 51.3 s control (~2.6×), zero restarts.
 
 ## Production guardrails

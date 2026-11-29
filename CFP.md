@@ -51,8 +51,9 @@ stabilization tuning. We share a measured result on a real Spring Boot workload:
 start (16.7 s vs 49.7 s, mean of 3 runs) with no restarts or evictions.
 
 > **Scope note:** the benchmark is a real Spring Boot (JVM) workload, validated on **kind (Kubernetes
-> 1.34)** and **OpenShift Local 5.0 (Kubernetes 1.36, RHCOS 10.2, CRI-O)**. Python AI frameworks show
-> the same startup spike but were not benchmarked. OpenShift Local is a single-node lab cluster, not a
+> 1.34)** and **OpenShift Local 5.0 (Kubernetes 1.36, RHCOS 10.2, CRI-O)**. The same boost is measured
+> on a real Python NLP (spaCy) service: 18.3 s vs 30.7 s (~1.7×). OpenShift Local is a single-node lab
+> cluster, not a
 > production OpenShift deployment.
 
 ---
@@ -131,6 +132,8 @@ are explained as we go.
 
 - **Kind** (Kubernetes v1.34.0, containerd 2.1.3): boosted Ready in **16.7 s** (mean of 3, σ 0.6) vs
   control **49.7 s** (σ 3.1) → **~3.0×**.
+- **Python AI (spaCy NLP, FastAPI)**: boosted Ready in **18.3 s** (σ 4.2) vs control **30.7 s** (σ 1.5)
+  → **~1.7×** — same spike, smaller gain because the GIL caps parallelism.
 - **OpenShift Local 5.0** (Kubernetes 1.36.5, RHCOS 10.2, CRI-O): boosted Ready in **20.0 s** (σ 2.6)
   vs control **51.3 s** (σ 2.1) → **~2.6×**, `restartCount = 0`.
 - Boost policy: 500m → 2000m, release on `Ready=True`; the real JVM's

@@ -330,6 +330,11 @@ P("The same benchmark re-run on OpenShift Local 5.0 (Kubernetes 1.36.5, RHCOS 10
   "controller running as a non-root container under the restricted-v2 SCC shows the same behavior: "
   "boosted 20.0 s vs control 51.3 s (mean of 3), a ~2.6x speedup, with zero restarts.")
 
+P("The same boost on a real Python AI service (FastAPI + spaCy, loading en_core_web_sm and warming "
+  "20,000 documents) gives the same pattern: 18.3 s boosted vs 30.7 s control (~1.7x). Python's GIL "
+  "caps parallelism, so the boost mostly removes CFS throttling rather than parallelizing the work — a "
+  "smaller but real speedup than the JVM's ~3x.")
+
 H("6.4 What the JVM actually saw", 2)
 P("The real JVM's Runtime.availableProcessors() — the value OpenJDK derives from the cgroup cpu.max "
   "quota to size GC/JIT/ForkJoin pools (ActiveProcessorCount) — reflected the boost:")

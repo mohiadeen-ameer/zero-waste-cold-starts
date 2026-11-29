@@ -377,7 +377,7 @@ for i, row in enumerate(rows):
                 r.font.size = Pt(11)
                 if i == 0: r.font.bold = True
 card(s, 5.6, 4.5, 4.0, 0.9, "cpu.max after shrink: 50000/100000\nrestartCount = 0  ·  Ready held True", fill=LIGHT, tc=DARK, size=9.5)
-notes(s, "Spring Boot (N=3): kind 16.7s vs 49.7s (~3x); OpenShift Local 20.0s vs 51.3s (~2.6x), zero restarts.")
+notes(s, "Spring Boot: 16.7s vs 49.7s (~3x) on kind, 20.0s vs 51.3s (~2.6x) on OpenShift. spaCy NLP: 18.3s vs 30.7s (~1.7x). Zero restarts.")
 
 # ========================================================================
 # SLIDE 12 — JVM THREAD BLOAT
