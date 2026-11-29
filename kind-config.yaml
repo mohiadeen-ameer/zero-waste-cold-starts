@@ -7,4 +7,6 @@ featureGates:
   InPlacePodVerticalScaling: true
 nodes:
   - role: control-plane
+    image: kindest/node:v1.34.0
   - role: worker
+    image: kindest/node:v1.34.0

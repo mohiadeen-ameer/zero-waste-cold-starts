@@ -7,11 +7,13 @@ lets the JIT warm up, then idle at 0.3 cores for the rest of the day. A PyTorch 
 does something similar while it imports Transformers and builds a model graph. That startup spike is
 the most expensive half-minute in your cluster.
 
-You have two bad options today. Size the pod for the peak and most of those reserved cores sit idle
+You have a few options, all imperfect. Size for the peak and most of those reserved cores sit idle
 after boot. Size for steady state and the Linux CFS throttles the pod to 0.5 cores during boot, so
-readiness probes crawl, rolling updates stall, and the HPA scales out late.
+readiness probes crawl, rolling updates stall, and the HPA scales out late. You can raise the limit
+alone (Burstable QoS) and get the fast boot, but then the pod keeps its 2 vCPU limit forever and its
+500m request under-reports the burst to the scheduler.
 
-There is a third option: give the pod the CPU it needs to boot, then take it back as soon as it
+There is a cleaner option: give the pod the CPU it needs to boot, then take it back as soon as it
 becomes ready, without a restart. That is what Kubernetes In-Place Pod Vertical Scaling (the
 `pods/resize` subresource) makes possible.
 

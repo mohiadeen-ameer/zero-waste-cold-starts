@@ -20,8 +20,8 @@ workload** — not a synthetic CPU loop.
 
 ## Method
 
-Three Deployments run the **same image, same env, and same seed count**; only the label differs.
-All declare a steady-state request/limit of **500m**.
+Four Deployments run the **same image, same env, and same seed count**; only the resources and labels
+differ.
 
 - `springboot-boosted` carries `boost: java-startup` → webhook inflates to **2000m**, controller
   reverts to 500m on `Ready`.
@@ -41,7 +41,7 @@ logs its own in-process boot time (`boot complete … total N ms`).
 | --- | --- | --- | --- | --- |
 | Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **mean 16.7 s** (median 17.0, min 16.0, max 17.0, σ 0.6) | mean 13.6 s | **2** |
 | Control (500m) | 500m (0.5 vCPU) | **mean 49.7 s** (median 49.0, min 47.0, max 53.0, σ 3.1) | mean 37.3 s | 1 |
-| Burstable (req 500m / lim 2000m, no webhook) | 2000m (2 vCPU) | **mean 18.0 s** (σ 0.0) | mean 14.6 s | 1 |
+| Burstable (req 500m / lim 2000m, no webhook) | 2000m (2 vCPU) | **mean 18.0 s** (σ 0.0) | mean 14.6 s | 2 |
 | Boosted + `-XX:ActiveProcessorCount=1` | 2000m | mean 16.3 s (median 16.0, σ 0.6) | mean 13.7 s | 1 (forced) |
 
 **Speedup ≈ 3.0× (pod time-to-ready) / 2.7× (app boot time).**
@@ -66,6 +66,7 @@ The real JVM's `Runtime.availableProcessors()` — the value that sizes GC/JIT/F
 
 ```
 springboot-boosted   seed start: availableProcessors=2   # 2000m boost
+springboot-burstable seed start: availableProcessors=2   # 2000m limit (no webhook)
 springboot-control   seed start: availableProcessors=1   # 500m
 springboot-boosted-apc1  seed start: availableProcessors=1  # forced by -XX:ActiveProcessorCount=1
 ```
@@ -91,6 +92,14 @@ The guidance is therefore: *measure both for your workload*; do not apply the fl
   verified).
 - `availableProcessors` is read once at startup, so the after-shrink GC/JIT behavior was not profiled
   (e.g., which GC the JVM keeps after the shrink).
+- If the controller is down when a pod becomes Ready, the pod keeps its boosted 2 vCPU until the
+  controller recovers.
+
+## What was NOT measured (topics, not results)
+
+CPU waste/cost, HPA scale-out behavior, Cluster Autoscaler churn, and the VPA/Quarkus comparison are
+**not** benchmark results here. They are discussed as guidance and risks in the CFP, paper, and deck.
+This benchmark measures only time-to-ready, the in-place CPU shrink, and restart count.
 
 ## OpenShift Local (CRC) validation
 
@@ -102,8 +111,7 @@ CRI-O), with the controller running under the default `restricted-v2` SCC as a n
 | Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **mean 20.0 s** (median 19.0, min 18.0, max 23.0, σ 2.6) | mean 16.1 s |
 | Control (500m) | 500m (0.5 vCPU) | **mean 51.3 s** (median 52.0, min 49.0, max 53.0, σ 2.1) | mean 40.0 s |
 
-**Speedup ≈ 2.6×** on OpenShift (vs ~3.0× on kind — OpenShift adds multus/OVN-Kubernetes and CRI-O
-overhead). The controller log shows the full `BOOST → RELEASE` lifecycle, and the boosted pod ends at
+**Speedup ≈ 2.6×** on OpenShift (vs ~3.0× on kind). The controller log shows the full `BOOST → RELEASE` lifecycle, and the boosted pod ends at
 `cpu: 500m` with `restartCount = 0`.
 
 ## Reproduction
@@ -114,8 +122,9 @@ cd zero-waste-cold-starts
 make cluster && make images && make load && make deploy && make demo
 python3 tools/benchmark.py springboot-boosted 3
 python3 tools/benchmark.py springboot-control 3
+python3 tools/benchmark.py springboot-burstable 3
 python3 tools/benchmark.py springboot-boosted-apc1 3
 ```
 
 To change the startup duration, edit `DEMO_SEED_CUSTOMERS` in
-`deploy/demo/springboot-*.yaml` (all three must match).
+`deploy/demo/springboot-*.yaml` (all four must match).

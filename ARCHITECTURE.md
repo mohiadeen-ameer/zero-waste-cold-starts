@@ -80,9 +80,6 @@ annotations:
   scaling.example.com/boosted: "true"
 ```
 
-- **Failure policy:** `Fail` (authoritative within the scoped namespaces) — set `Ignore` during
-  rollout if availability must win over guaranteed boosts.
-
 ## Resize controller
 
 - Watches all pods (streaming watch + a 15 s resync safety net) and filters by the boost

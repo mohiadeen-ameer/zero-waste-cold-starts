@@ -9,6 +9,10 @@ throttling and slow scale-outs. This project decouples boot-time CPU from runtim
 mutating admission webhook inflates pod CPU before scheduling, and a controller shrinks it
 back in place once readiness passes. No pod is restarted or evicted.
 
+Builds on the pattern popularized by Google's
+[kube-startup-cpu-boost](https://github.com/google/kube-startup-cpu-boost); this is an independent
+implementation with added measurements and OpenShift guidance.
+
 > 🎯 **Measured result (real Spring Boot workload):** the same app starts **~3× faster**
 > (16.7 s vs 49.7 s, mean of 3 runs) and is reverted to its 500m baseline with **0 restarts**.
 > See [RESULTS.md](RESULTS.md).
@@ -67,7 +71,7 @@ RESULTS.md    Full benchmark results and raw evidence
 ## Quick start
 
 ```sh
-make cluster   # local kind cluster (K8s >=1.27 + resize gate; >=1.33 has it by default)
+make cluster   # local kind cluster (K8s >=1.33 — pods/resize subresource)
 make images    # build controller + demo images
 make load      # load images into kind
 make deploy    # CRD + RBAC + controller + TLS cert + webhook
@@ -93,17 +97,19 @@ See the [paper](deliverables/zero-waste-cold-starts-paper.docx) and
 ## Measured results
 
 A real Spring Boot 3.3.5 (Java 21) + JPA + H2 service seeding 2,000,000 records at startup. Same
-image and 500m baseline; only the boost label differs. Validated on kind and OpenShift Local (see
-[RESULTS.md](RESULTS.md)).
+image and 500m baseline; only the resources and labels differ. Validated on kind and OpenShift Local
+(see [RESULTS.md](RESULTS.md)).
 
 | Workload | CPU during startup | Time to Ready (mean of 3) | CPU after Ready | Restarts |
 | --- | --- | --- | --- | --- |
 | Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **16.7 s** (σ 0.6) | 500m (`cpu.max 50000/100000`) | **0** |
+| Burstable (req 500m / lim 2000m, no webhook) | 2000m (2 vCPU) | **18.0 s** (σ 0.0) | 2000m (stays) | 0 |
 | Control (500m) | 500m (0.5 vCPU) | **49.7 s** (σ 3.1) | 500m | 0 |
 
-**~3× faster cold start, no restarts, no evictions.** The real JVM's
-`Runtime.availableProcessors()` reports `2` during boost and `1` for control — the
-`ActiveProcessorCount` mechanism discussed throughout.
+**~3× faster cold start vs the 500m control.** The speedup comes from the higher CPU *limit*: the
+Burstable pod (no webhook) starts in 18.0 s, nearly matching the boosted pod. The webhook adds the
+inflated *request* (correct scheduler/HPA/autoscaler accounting) plus the automatic revert to 500m on
+Ready. No restarts, no evictions.
 
 **OpenShift Local 5.0** (Kubernetes 1.36, CRI-O): 20.0 s boosted vs 51.3 s control (~2.6×), zero restarts.
 
@@ -122,11 +128,11 @@ image and 500m baseline; only the boost label differs. Validated on kind and Ope
 
 ## Kubernetes feature gate
 
-In-place resize requires `InPlacePodVerticalScaling` (alpha 1.27–1.32 → beta, default-on, 1.33 →
-GA 1.35). On OpenShift it is a Technology Preview from 4.14; on releases before it ships natively, it
-is enabled by adding `InPlacePodVerticalScaling` to a `CustomNoUpgrade` FeatureSet in the `FeatureGate`
-object. `*NoUpgrade` feature sets make the cluster permanently non-upgradeable, so use them only for
-lab validation. This repo enables the gate on kind via `kind-config.yaml`.
+In-place resize requires `InPlacePodVerticalScaling` (alpha 1.27–1.32 → beta, default-on, 1.33 → GA
+1.35 upstream). The `pods/resize` subresource this controller uses is available since Kubernetes 1.33,
+and the feature is GA in OpenShift 4.20. On OpenShift 4.14–4.19 it was a Technology Preview enabled via
+a `CustomNoUpgrade` FeatureSet (which makes the cluster permanently non-upgradeable, so use it only for
+lab validation). This repo enables it on kind via `kind-config.yaml`.
 
 ## License
 

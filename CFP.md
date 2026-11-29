@@ -63,8 +63,8 @@ By the end of this session, attendees will be able to:
 
 1. **Diagnose** bimodal CPU usage and CFS throttling from pod metrics, and quantify the idle-vCPU
    waste caused by peak sizing.
-2. **Configure** Kubernetes In-Place Pod Vertical Scaling (`pods/resize`) on OpenShift: the feature
-   gate, SCCs, and least-privilege RBAC, plus a startup-CPU-boost mutating webhook and controller.
+2. **Configure** In-Place Pod Vertical Scaling (`pods/resize`) on OpenShift (GA since 4.20), with
+   SCCs and least-privilege RBAC, plus a startup-CPU-boost mutating webhook and controller.
 3. **Manage** the JVM thread-pool trade-off after CPU scale-down, including when `-XX:ActiveProcessorCount`
    helps and when it must be measured first.
 4. **Tune** HPA stabilization windows so a boot burst doesn't trigger cascading scale-outs, and
@@ -102,7 +102,7 @@ are explained as we go.
 | 7 | **Live demo** | Real Spring Boot pod: creation, 4× CPU allocation (500m → 2000m = 2 vCPU), instant post-ready shrink |
 | 8 | Gotcha #1: JVM thread bloat | `ActiveProcessorCount` and the measured trade-off |
 | 9 | Gotcha #2: HPA & memory limits | Stabilization windows; why memory can't shrink in place |
-| 10 | Benchmark & decision matrix | Static sizing vs boost vs VPA vs Quarkus |
+| 10 | Benchmark & decision matrix | Static sizing vs Burstable vs boost vs VPA vs Quarkus |
 | 11 | Takeaways & Q&A | 3 bullets + open-source repo |
 
 ---
@@ -118,11 +118,11 @@ are explained as we go.
   trade-off rather than asserting it.
 - **It covers the failure modes a demo skips.** SCCs and RBAC, JVM thread-pool bloat, HPA
   stabilization, memory-limit OOM risk, and Cluster Autoscaler interaction.
-- **The timing is good, and it is useful before you upgrade.** In-Place Pod Vertical Scaling reached
-  GA in Kubernetes 1.35. On OpenShift it is available from 4.14 as a Technology Preview (enabled with
-  one FeatureGate) and GA in newer releases. Even on an older release, the diagnosis, the sizing math,
-  the JVM `ActiveProcessorCount` mechanism, and the HPA tuning apply today; the in-place resize path is
-  the concrete new option once you upgrade.
+- **The timing is good, and it is useful before you upgrade.** In-Place Pod Vertical Scaling is
+  generally available since OpenShift 4.20 (and GA upstream in Kubernetes 1.35). On OpenShift 4.14–4.19
+  it was a Technology Preview enabled with a FeatureGate. Even on an older release, the diagnosis, the
+  sizing math, the JVM `ActiveProcessorCount` mechanism, and the HPA tuning apply today; the in-place
+  resize path is the concrete new option once you upgrade.
 - **It fits either slot.** A 40-minute breakout with a live demo, or a tight 20-minute lightning talk.
 
 ---
@@ -137,6 +137,9 @@ are explained as we go.
   `Runtime.availableProcessors()` reports `2` while boosted and `1` for control.
 - **Scope:** validated on kind and OpenShift Local (single-node lab); not yet on a multi-node
   production OpenShift cluster.
+- **Measured** (benchmark): time-to-ready and the in-place CPU shrink with zero restarts.
+  **Discussed, not measured:** CPU waste, HPA stabilization, Cluster Autoscaler churn, and the
+  VPA/Quarkus comparison.
 
 ---
 

@@ -403,10 +403,12 @@ P("Kube-style startup boost is the only option that both preserves existing appl
 # 9-11
 # =========================================================================
 H("9. Limitations and Future Work", 1)
-B("Kind-based prototype: results are for a single Spring Boot workload on kind/Kubernetes 1.34; OpenShift "
-  "and production workloads are the intended context but were not validated here.")
+B("Results are for one Spring Boot workload on kind and OpenShift Local; multi-node production OpenShift "
+  "is not yet tested.")
 B("One pod per variant, run in isolation; no concurrent scale-out test and no post-shrink latency "
   "measurement. Time-to-ready is sampled at 1 s (readiness probe period).")
+B("If the controller is down when a pod becomes Ready, the pod keeps its boosted CPU until the controller "
+  "recovers.")
 B("CPU-only boost in this POC; memory resize and per-resource ResizePolicy are left to the platform.")
 B("Single-replica controller without leader election; production should run HA with leader election.")
 B("Duplicate-release guard is in-memory; a production controller would re-read the pod or use optimistic "

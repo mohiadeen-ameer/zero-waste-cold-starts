@@ -63,13 +63,15 @@
 ## 4. Benchmark — real Spring Boot workload (N=3 each)
 
 **Workload:** Spring Boot 3.3.5 (Java 21) + Spring Data JPA + H2 + Actuator, seeding **2,000,000**
-reference records and warming an in-memory index before ready. **Cluster:** kind, Kubernetes
-v1.34.0, containerd 2.1.3, `InPlacePodVerticalScaling` enabled.
+reference records and warming an in-memory index before ready. **Clusters:** kind (Kubernetes v1.34.0,
+containerd 2.1.3) and OpenShift Local 5.0 (Kubernetes 1.36.5, CRI-O); `InPlacePodVerticalScaling` on by
+default.
 
 | Variant | CPU during startup | Time to Ready (pod) | App boot | `availableProcessors` |
 | --- | --- | --- | --- | --- |
 | Boosted (500m → 2000m → 500m) | 2 vCPU | **16.7 s** (median 17.0, min 16.0, max 17.0, σ 0.6) | 13.6 s | **2** |
 | Control (500m) | 0.5 vCPU | **49.7 s** (median 49.0, min 47.0, max 53.0, σ 3.1) | 37.3 s | 1 |
+| Burstable (req 500m / lim 2000m, no webhook) | 2 vCPU | **18.0 s** (σ 0.0) | 14.6 s | 2 |
 | Boosted + `-XX:ActiveProcessorCount=1` | 2 vCPU | 16.3 s (σ 0.6) | 13.7 s | 1 (forced) |
 
 **Speedup ≈ 3.0× (pod) / 2.7× (app boot).** Zero restarts, zero evictions; cgroup `cpu.max =
@@ -102,7 +104,8 @@ lab, not production). Figures are for *this* workload only.
 2. **Typos / grammar** across all `.md` and the paper/deck text.
 3. **CFP fit** — abstract length (trimmed to ~1,100 chars clean; still confirm the portal's limit),
    rubric points, 40-min duration.
-4. **Consistency** — the 16-slide deck, paper, blog, and results must all use 16.7 s / 49.7 s / ~3×.
+4. **Consistency** — all docs must use 16.7 s / 49.7 s (~3×) on kind and 20.0 s / 51.3 s (~2.6×) on
+   OpenShift Local.
 5. **Unsupported claims** — flag anything stated as fact without source/benchmark backing.
 6. **Speaker bio** — now includes 14 years + Dell OpenManage Enterprise + white paper + prior talks
    (Conf42 Cloud Native 2026, STAI 2026, AIC 2026).
@@ -113,7 +116,8 @@ lab, not production). Figures are for *this* workload only.
 
 - Single-replica controller (no leader election); in-memory duplicate-release guard — flagged in the
   paper's "Limitations".
-- Results are one workload on kind; not a production OpenShift cluster or a multi-workload study.
+- Results are one workload, on kind and OpenShift Local; not a production multi-node OpenShift cluster
+  or a multi-workload study.
 - No pixel-level render check of the DOCX/PPTX (generating environment can't return images);
   structure verified programmatically.
 
