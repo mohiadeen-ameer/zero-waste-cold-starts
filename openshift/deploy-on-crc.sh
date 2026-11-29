@@ -6,7 +6,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 INREG="image-registry.openshift-image-registry.svc:5000"
 DEMO=demo
-CTRL=kube-startup-cpu-boost-system
+CTRL=startup-cpu-boost-system
 
 echo "==> 1. login"
 if ! oc whoami >/dev/null 2>&1; then
@@ -47,6 +47,8 @@ oc apply -f deploy/crd.yaml
 oc apply -f deploy/rbac.yaml
 sed "s|startup-cpu-boost:local|$INREG/$CTRL/startup-cpu-boost:v4|" deploy/controller.yaml | oc apply -f -
 bash deploy/cert-gen.sh
+oc -n "$CTRL" rollout restart deploy/startup-cpu-boost
+oc -n "$CTRL" rollout status deploy/startup-cpu-boost --timeout=180s || true
 oc apply -f deploy/webhook.yaml
 oc apply -f deploy/demo/boost-policy.yaml
 sed "s|springboot-demo:v1|$INREG/$DEMO/springboot-demo:v1|" deploy/demo/springboot-boosted.yaml | oc apply -f -

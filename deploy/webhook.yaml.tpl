@@ -11,7 +11,7 @@ webhooks:
     failurePolicy: Ignore  # use "Fail" only for guaranteed boosts with an HA (multi-replica) controller
     clientConfig:
       service:
-        namespace: kube-startup-cpu-boost-system
+        namespace: startup-cpu-boost-system
         name: startup-cpu-boost-webhook
         path: /mutate
         port: 443

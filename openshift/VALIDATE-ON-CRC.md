@@ -66,7 +66,7 @@ docker tag springboot-demo:v1 "$REG/demo/springboot-demo:v1"
 docker push "$REG/demo/springboot-demo:v1" --tls-verify=false
 
 docker build -t startup-cpu-boost:v4 controller
-docker tag startup-cpu-boost:v4 "$REG/kube-startup-cpu-boost-system/startup-cpu-boost:v4"
+docker tag startup-cpu-boost:v4 "$REG/startup-cpu-boost-system/startup-cpu-boost:v4"
 # (create the controller namespace first, then push)
 ```
 
@@ -78,8 +78,8 @@ Then edit `deploy/controller.yaml` and `deploy/demo/springboot-*.yaml` to refere
 ```sh
 oc new-project demo
 oc label namespace demo startup-cpu-boost=enabled --overwrite   # opt-in (required by the webhook)
-oc new-project kube-startup-cpu-boost-system
-oc label namespace kube-startup-cpu-boost-system startup-cpu-boost=enabled --overwrite
+oc new-project startup-cpu-boost-system
+oc label namespace startup-cpu-boost-system startup-cpu-boost=enabled --overwrite
 
 oc apply -f deploy/crd.yaml
 oc apply -f deploy/rbac.yaml

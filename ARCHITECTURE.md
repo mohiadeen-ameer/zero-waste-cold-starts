@@ -11,7 +11,7 @@ flowchart TB
         API[kube-apiserver]
         SCH[Scheduler]
     end
-    subgraph kube-startup-cpu-boost-system
+    subgraph startup-cpu-boost-system
         WH[Mutating Webhook<br/>HTTPS :8443]
         CTL[Resize Controller<br/>watch + reconcile]
         CR[(StartupCPUBoost CRD)]
@@ -65,9 +65,9 @@ sequenceDiagram
 - **Scope:** `operations: [CREATE]`, `resources: [pods]`, gated by an opt-in `namespaceSelector`
   (`matchLabels: startup-cpu-boost: enabled`). Only namespaces the platform team explicitly labels are
   intercepted, so `openshift-*`, `kube-*`, and the controller's own namespace stay out of scope.
-- **Failure policy:** `Ignore` by default (the webhook being down must never block pod creation
-  cluster-wide); switch to `Fail` only with a multi-replica (HA) controller when guaranteed boosts are
-  required.
+- **Failure policy:** `Ignore` (the controller is single-replica with no leader election, so `Fail`
+  would risk blocking pod creation cluster-wide if the controller is down). Leader election is future
+  work.
 - **Matching:** the pod's labels are checked against each `StartupCPUBoost` in its namespace.
 - **Mutation:** a JSONPatch raises `spec.containers[i].resources.requests.cpu` and `.limits.cpu`
   (fixed target or percentage), and stores the originals plus the release policy in annotations:

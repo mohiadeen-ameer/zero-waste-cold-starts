@@ -229,7 +229,7 @@ for h, d, bg, fg in cards:
     x += 2.4
 bullets(s, 0.4, 3.7, 9.2, 1.7, [
     ("History:", " alpha 1.27–1.32 → beta (default-on) 1.33 → GA 1.35.", 0),
-    ("OpenShift:", " Technology Preview since 4.14; *NoUpgrade gate for labs only, native on 1.33+ rebases.", 0),
+    ("OpenShift:", " GA since 4.20; Technology Preview (FeatureGate) on 4.14–4.19.", 0),
     ("Progress:", " tracked by PodResizePending / PodResizeInProgress conditions — not restarts.", 0),
 ], size=11, gap=6)
 notes(s, "The /resize subresource accepts only container resources; the kubelet actuates via CRI into cgroups.")
@@ -427,7 +427,7 @@ notes(s, "HPA stabilization windows, memory OOM risk, and Cluster Autoscaler int
 s = slide()
 title(s, "OpenShift Implementation & Security", "restricted-v2 SCC + least-privilege RBAC")
 bullets(s, 0.4, 1.3, 4.4, 3.8, [
-    ("Namespace:", " kube-startup-cpu-boost-system", 0),
+    ("Namespace:", " startup-cpu-boost-system", 0),
     ("SCC:", " restricted-v2 — no privileged, hostPath, or hostNetwork", 0),
     ("Webhook scope:", " namespaceSelector NotIn system namespaces", 0),
     ("TLS:", " self-signed CA + Secret; caBundle in webhook config", 0),
@@ -437,7 +437,7 @@ card(s, 5.0, 1.3, 4.7, 3.9,
      "rules:\n"
      '- apiGroups: [""]\n  resources: ["pods"]\n  verbs: [get,list,watch,patch,update]\n'
      '- apiGroups: [""]\n  resources: ["pods/resize"]\n  verbs: [get,patch,update]\n'
-     '- apiGroups: ["autoscaling.example.com"]\n  resources: ["startupcpuboosts"]\n  verbs: [get,list,watch]',
+     '- apiGroups: ["scaling.example.com"]\n  resources: ["startupcpuboosts"]\n  verbs: [get,list,watch]',
      fill=RGBColor(0x2B, 0x2B, 0x2B), tc=RGBColor(0xD8, 0xE7, 0xFF), size=8.5, align=PP_ALIGN.LEFT)
 notes(s, "Scoped ClusterRole + restricted-v2 SCC; no privileged access required.")
 

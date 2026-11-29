@@ -3,7 +3,7 @@
 # the cert as a TLS Secret, and renders deploy/webhook.yaml with the CA bundle.
 set -euo pipefail
 
-NS="${NS:-kube-startup-cpu-boost-system}"
+NS="${NS:-startup-cpu-boost-system}"
 SERVICE="startup-cpu-boost-webhook"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CERTDIR="$DIR/certs"

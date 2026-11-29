@@ -243,7 +243,7 @@ P("In-place resize is the enabling primitive for the startup-boost pattern: the 
 H("4. Solution Architecture", 1)
 H("4.1 StartupCPUBoost custom resource", 2)
 P("Platform engineers declare a boost policy targeted at workloads via labels:")
-code('apiVersion: autoscaling.example.com/v1alpha1\nkind: StartupCPUBoost\nmetadata:\n  name: java-startup-boost\n  namespace: demo\nspec:\n  selector:\n    matchLabels:\n      boost: java-startup\n  resourcePolicy:\n    containerPolicies:\n    - containerName: app\n      cpu: { request: "2000m", limit: "2000m" }   # or percentageIncrease.value: 300\n  durationPolicy:\n    podCondition: { type: Ready, status: "True" }  # and/or fixedDuration')
+code('apiVersion: scaling.example.com/v1alpha1\nkind: StartupCPUBoost\nmetadata:\n  name: java-startup-boost\n  namespace: demo\nspec:\n  selector:\n    matchLabels:\n      boost: java-startup\n  resourcePolicy:\n    containerPolicies:\n    - containerName: app\n      cpu: { request: "2000m", limit: "2000m" }   # or percentageIncrease.value: 300\n  durationPolicy:\n    podCondition: { type: Ready, status: "True" }  # and/or fixedDuration')
 
 H("4.2 Mutating admission webhook (pre-scheduling inflation)", 2)
 P("The webhook intercepts Pod CREATE. When a pod's labels match a StartupCPUBoost in its namespace, the "
@@ -283,9 +283,9 @@ code('PATCH /api/v1/namespaces/demo/pods/<name>/resize\nContent-Type: applicatio
 P("It then marks the pod reverted via an annotation so subsequent reconciles are no-ops.")
 
 H("5.3 RBAC (least privilege)", 2)
-code('rules:\n- apiGroups: [""]\n  resources: ["pods"]\n  verbs: ["get","list","watch","patch","update"]\n- apiGroups: [""]\n  resources: ["pods/resize"]\n  verbs: ["get","patch","update"]\n- apiGroups: ["autoscaling.example.com"]\n  resources: ["startupcpuboosts"]\n  verbs: ["get","list","watch"]')
+code('rules:\n- apiGroups: [""]\n  resources: ["pods"]\n  verbs: ["get","list","watch","patch","update"]\n- apiGroups: [""]\n  resources: ["pods/resize"]\n  verbs: ["get","patch","update"]\n- apiGroups: ["scaling.example.com"]\n  resources: ["startupcpuboosts"]\n  verbs: ["get","list","watch"]')
 P("On OpenShift this ClusterRole would be bound to a ServiceAccount in the dedicated "
-  "kube-startup-cpu-boost-system namespace running under the restricted-v2 Security Context Constraint; "
+  "startup-cpu-boost-system namespace running under the restricted-v2 Security Context Constraint; "
   "no privileged SCC, hostPath, or hostNetwork is required.")
 
 # =========================================================================
@@ -342,7 +342,7 @@ P("This is the thread-pool bloat mechanism addressed in Section 7.2: pools sized
 # =========================================================================
 H("7. Enterprise Guardrails and Production Pitfalls", 1)
 H("7.1 Security Context Constraints and RBAC", 2)
-P("Deploy the controller in a dedicated namespace (kube-startup-cpu-boost-system) under OpenShift's "
+P("Deploy the controller in a dedicated namespace (startup-cpu-boost-system) under OpenShift's "
   "restricted-v2 SCC. Grant a ClusterRole strictly scoped to pods, pods/resize, and startupcpuboosts — "
   "nothing else. The webhook ServiceAccount needs no pod-exec or secret-read privileges.")
 
@@ -473,7 +473,7 @@ python3 tools/benchmark.py springboot-control 3
 python3 tools/benchmark.py springboot-boosted-apc1 3
 
 # 6. observe: controller logs show BOOST then RELEASE
-kubectl -n kube-startup-cpu-boost-system logs -f deploy/startup-cpu-boost
+kubectl -n startup-cpu-boost-system logs -f deploy/startup-cpu-boost
 kubectl -n demo logs deploy/springboot-boosted""")
 
 doc.save("deliverables/zero-waste-cold-starts-paper.docx")

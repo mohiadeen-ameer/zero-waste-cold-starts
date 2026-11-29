@@ -1,5 +1,5 @@
 CLUSTER ?= coldstarts
-NS ?= kube-startup-cpu-boost-system
+NS ?= startup-cpu-boost-system
 DEMO_NS ?= demo
 
 .PHONY: cluster images load deploy demo bench observe clean
@@ -24,6 +24,8 @@ deploy:
 	kubectl apply -f deploy/rbac.yaml
 	kubectl apply -f deploy/controller.yaml
 	bash deploy/cert-gen.sh
+	kubectl -n $(NS) rollout restart deploy/startup-cpu-boost
+	kubectl -n $(NS) rollout status deploy/startup-cpu-boost --timeout=120s
 	kubectl apply -f deploy/webhook.yaml
 
 ## Deploy the boost policy and the Spring Boot demo workloads (scaled to 0)
@@ -44,6 +46,7 @@ demo:
 bench:
 	python3 tools/benchmark.py springboot-boosted 3
 	python3 tools/benchmark.py springboot-control 3
+	python3 tools/benchmark.py springboot-burstable 3
 	python3 tools/benchmark.py springboot-boosted-apc1 3
 
 ## Watch controller logs

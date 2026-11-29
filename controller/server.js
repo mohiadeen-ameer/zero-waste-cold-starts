@@ -31,7 +31,7 @@ const ANN = {
   boosted: 'scaling.example.com/boosted',
   reverted: 'scaling.example.com/reverted',
 };
-const BOOST_API = '/apis/autoscaling.example.com/v1alpha1';
+const BOOST_API = '/apis/scaling.example.com/v1alpha1';
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
