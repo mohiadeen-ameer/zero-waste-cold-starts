@@ -133,7 +133,7 @@ are explained as we go.
 - **Kind** (Kubernetes v1.34.0, containerd 2.1.3): boosted Ready in **16.7 s** (mean of 3, σ 0.6) vs
   control **49.7 s** (σ 3.1) → **~3.0×**.
 - **Python AI (spaCy NLP, FastAPI)**: boosted Ready in **18.3 s** (σ 4.2) vs control **30.7 s** (σ 1.5)
-  → **~1.7×** — same spike, smaller gain because the GIL caps parallelism.
+  → **~1.7×** — same spike, smaller gain, possibly because of the GIL.
 - **OpenShift Local 5.0** (Kubernetes 1.36.5, RHCOS 10.2, CRI-O): boosted Ready in **20.0 s** (σ 2.6)
   vs control **51.3 s** (σ 2.1) → **~2.6×**, `restartCount = 0`.
 - Boost policy: 500m → 2000m, release on `Ready=True`; the real JVM's
