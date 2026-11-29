@@ -116,8 +116,11 @@ are explained as we go.
   trade-off rather than asserting it.
 - **It covers the failure modes a demo skips.** SCCs and RBAC, JVM thread-pool bloat, HPA
   stabilization, memory-limit OOM risk, and Cluster Autoscaler interaction.
-- **The timing is good.** In-Place Pod Vertical Scaling reached GA in Kubernetes 1.35 and is available
-  on modern OpenShift releases. This session makes that capability concrete.
+- **The timing is good, and it is useful before you upgrade.** In-Place Pod Vertical Scaling reached
+  GA in Kubernetes 1.35. On OpenShift it is available from 4.14 as a Technology Preview (enabled with
+  one FeatureGate) and GA in newer releases. Even on an older release, the diagnosis, the sizing math,
+  the JVM `ActiveProcessorCount` mechanism, and the HPA tuning apply today; the in-place resize path is
+  the concrete new option once you upgrade.
 - **It fits either slot.** A 40-minute breakout with a live demo, or a tight 20-minute lightning talk.
 
 ---
