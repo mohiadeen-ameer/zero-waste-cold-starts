@@ -149,6 +149,7 @@ failure handling, secrets management, and systems that are easy to operate at 3 
 
 - LinkedIn: https://www.linkedin.com/in/mohiadeen-ameer/
 - GitHub: https://github.com/mohiadeen-ameer
+- Google Scholar: https://scholar.google.com/citations?user=u-GiG08AAAAJ&hl=en&authuser=1
 - White paper: [Visualizing OpenManage Enterprise alerts and telemetry in Grafana through Kafka](https://dl.dell.com/content/manual4185069-visualizing-openmanage-enterprise-alerts-and-telemetry-in-grafana-through-kafka.pdf)
 
 ---
