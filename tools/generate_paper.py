@@ -154,7 +154,7 @@ P("This paper shows how to eliminate startup over-provisioning on OpenShift with
 H("1. Executive Summary", 1)
 B("Problem: modern runtimes (Spring Boot/OpenJDK, .NET, Node.js, PyTorch) show bimodal CPU — a 3x–8x "
   "burst for 15–60 s at startup, then near-idle steady state.")
-B("Cost of today's sizing: peak-sized pods idle ~70% of reserved vCPU; steady-state-sized pods are "
+B("Cost of today's sizing: peak-sized pods idle ~90% of reserved vCPU; steady-state-sized pods are "
   "CFS-throttled during boot, slowing rolling updates and HPA scale-outs.")
 B("Solution: a mutating admission webhook inflates CPU requests and limits before scheduling; a "
   "controller shrinks them back in place via pods/resize once the pod is Ready.")
@@ -185,7 +185,7 @@ H("2.3 The sizing lose-lose", 2)
 table(
     ["Sizing strategy", "Startup behavior", "Steady-state cost"],
     [
-        ["Peak-sized (e.g., 2 cores)", "Boots fast, no throttle", "~75% of reserved vCPU idle after boot"],
+        ["Peak-sized (e.g., 2 cores)", "Boots fast, no throttle", "~90% of reserved vCPU idle after boot"],
         ["Steady-state-sized (e.g., 500m)", "Severely CFS-throttled; slow readiness; HPA lags", "Efficient at runtime"],
         ["In-place boost (this paper)", "Boots fast (boosted), then shrinks", "Idle vCPU reclaimed; no eviction"],
     ],
@@ -223,7 +223,7 @@ P("On OpenShift, the feature is available as a Technology Preview since 4.14 and
 H("3.3 The pods/resize subresource", 2)
 P("Resource changes are accepted only through the /resize subresource, which supports the Update and "
   "Patch verbs. Only the following fields may be modified:")
-code('spec:\n  containers:\n  - name: app\n    resources:          # <- only .spec.containers[*].resources\n      requests:\n        cpu: "500m"\n      limits:\n        cpu: "500m"\n  # and .spec.initContainers[*].resources (sidecars) and .spec.resizePolicy')
+code('spec:\n  containers:\n  - name: app\n    resources:          # <- only .spec.containers[*].resources\n      requests:\n        cpu: "500m"\n      limits:\n        cpu: "500m"\n  # and .spec.initContainers[*].resources and .spec.resizePolicy')
 P("Resize progress is surfaced through two pod conditions — PodResizePending (Deferred or Infeasible) "
   "and PodResizeInProgress — rather than pod restarts. Requests may be raised or lowered freely; limits "
   "may be raised freely and lowered subject to constraints; lowering memory limits below current usage "
@@ -293,7 +293,7 @@ H("6. Live Proof of Concept and Results", 1)
 H("6.1 Environment", 2)
 B("Cluster: kind v0.30.0, Kubernetes v1.34.0 (2 nodes, 10 vCPU each), containerd 2.1.3, InPlacePodVerticalScaling enabled.")
 B("Controller: Node.js 22 (alpine), no third-party dependencies; TLS via self-signed CA + Secret.")
-B("Workload: a real Spring Boot 3.3 (Java 21) + Spring Data JPA + H2 + Actuator service that seeds "
+B("Workload: a real Spring Boot 3.3.5 (Java 21) + Spring Data JPA + H2 + Actuator service that seeds "
   "2,000,000 reference records and warms an in-memory index before becoming ready.")
 B("Scope: this is a kind-based prototype. OpenShift is the intended deployment context; the OpenShift "
   "specifics (FeatureGate/SCC/RBAC) are documented but not validated on a live OpenShift cluster.")
@@ -354,9 +354,8 @@ P("Boosted pods consume high CPU during initialization, which can look like load
   "(or readiness-gated metrics) so transient boot bursts do not inflate replica counts.")
 
 H("7.4 Memory limits cannot safely shrink", 2)
-P("This pattern boosts CPU only. Lowering a container's memory limit below its current usage can trigger "
-  "an OOM kill; Kubernetes 1.34 permits no-restart memory-limit decreases but they remain risky. Memory "
-  "requests should stay at steady-state values throughout.")
+P("This pattern boosts CPU only. Lowering a container's memory limit below its current usage triggers an "
+  "OOM kill, so memory requests and limits stay at their steady-state values throughout.")
 
 H("7.5 Cluster Autoscaler interaction", 2)
 P("Boosting requests makes a pod temporarily \"heavy\", which can spur the Cluster Autoscaler to provision "
@@ -401,14 +400,13 @@ B("Future: Prometheus metrics (boost_containers_active), boost-on-container-rest
   "policies, and integration with OpenShift VPA for the steady-state baseline.")
 
 H("10. Conclusion", 1)
-P("Startup over-provisioning is a solvable problem. By combining Kubernetes In-Place Pod Vertical "
-  "Scaling with a mutating admission webhook and a resize controller, OpenShift platform teams can give "
-  "Java, .NET, and AI workloads the CPU they need to boot — then reclaim it the instant they become "
-  "ready. The benchmark shows a ~3x faster cold start (real Spring Boot workload) with zero restarts and "
-  "zero evictions, and "
-  "the pattern composes cleanly with OpenShift SCCs, RBAC, and HPA. For workloads that cannot adopt "
-  "Quarkus and for which VPA is too slow to react, in-place startup CPU boost is the pragmatic path to "
-  "zero-waste cold starts.")
+P("Startup over-provisioning is fixable today with primitives already in your cluster. By combining "
+  "Kubernetes In-Place Pod Vertical Scaling with a mutating admission webhook and a resize controller, "
+  "OpenShift platform teams can give Java, .NET, and AI workloads the CPU they need to boot, then reclaim "
+  "it once they become ready. The benchmark shows a ~3x faster cold start on a real Spring Boot workload "
+  "with no pod restarts or evictions, and the pattern composes cleanly with OpenShift SCCs, RBAC, and HPA. "
+  "For workloads that cannot adopt Quarkus and for which VPA is too slow to react, in-place startup CPU "
+  "boost is the option that needs no rewrite and no pod replacement.")
 
 H("11. References", 1)
 refs = [

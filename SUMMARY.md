@@ -31,7 +31,7 @@
 | `ARCHITECTURE.md` | Detailed architecture (mermaid diagrams) |
 | `RESULTS.md` | Benchmark results and raw evidence (Spring Boot) |
 | `controller/server.js` | From-scratch webhook + resize controller (Node.js, no deps) |
-| `springboot-demo/` | Real Spring Boot 3.3 (Java 21) benchmark workload |
+| `springboot-demo/` | Real Spring Boot 3.3.5 (Java 21) benchmark workload |
 | `deploy/` | CRD, RBAC, controller, webhook, demo manifests |
 | `tools/generate_*.py`, `tools/benchmark.py` | Doc/deck generators + benchmark harness |
 
@@ -98,8 +98,8 @@ validated on a live OpenShift cluster. The ~3× figure is for *this* workload on
 
 1. **Factual accuracy** — §3 version/gate claims, §4 numbers.
 2. **Typos / grammar** across all `.md` and the paper/deck text.
-3. **CFP fit** — abstract length (current ~1,350 chars; confirm the portal's limit and trim if
-   needed), rubric points, 40-min duration.
+3. **CFP fit** — abstract length (trimmed to ~1,100 chars clean; still confirm the portal's limit),
+   rubric points, 40-min duration.
 4. **Consistency** — the 16-slide deck, paper, blog, and results must all use 16.7 s / 49.7 s / ~3×.
 5. **Unsupported claims** — flag anything stated as fact without source/benchmark backing.
 6. **Speaker bio** — expand with years of experience and prior talks if available.

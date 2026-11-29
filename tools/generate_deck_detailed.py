@@ -141,12 +141,12 @@ notes(s, "Hook: the resource dilemma every Java/AI platform team knows.")
 # SLIDE 2 — STARTUP CHALLENGES (bimodal)
 # ========================================================================
 s = slide()
-title(s, "Startup Challenges", "A short, tall CPU spike — then near-idle for hours")
+title(s, "Startup Challenges", "A brief, sharp CPU spike, then near-idle for hours")
 bullets(s, 0.45, 1.15, 4.6, 4.0, [
     ("JVM (Red Hat build of OpenJDK):", " classpath scan, bean wiring, JIT = 3–8× steady-state CPU for 15–60 s."),
     ("AI inference:", " importing PyTorch/Transformers & building model graphs spikes CPU before GPU/I/O wait."),
     (".NET / Node.js:", " JIT warm-up + module loading show the same pattern."),
-    ("Result:", " pods sized for the spike waste ~70% of their vCPU after boot."),
+    ("Result:", " pods sized for the spike waste ~90% of their vCPU after boot."),
 ], size=11, gap=9)
 chart = CategoryChartData()
 chart.categories = ["Startup\n(~30 s)", "Steady state\n(next 24 h)"]
@@ -166,7 +166,7 @@ notes(s, "Spring Boot pod spiking to 3.5 cores for 30s, then 0.3 cores all day."
 s = slide()
 title(s, "Challenges in Resource Allocation", "Sizing for the peak vs. the steady state — both lose")
 card(s, 0.45, 1.35, 2.85, 3.3,
-     "Peak Sizing\n\nRequests 2–4 cores to survive boot\n\n~70% of reserved vCPU sits idle post-boot",
+     "Peak Sizing\n\nRequests 2–4 cores to survive boot\n\n~90% of reserved vCPU sits idle post-boot",
      fill=ORANGE_BG, tc=DARK, size=10.5, bold=False)
 card(s, 0.45, 1.05, 2.85, 0.3, "Option A — too expensive", fill=ORANGE, tc=WHITE, size=10, bold=True)
 card(s, 3.65, 1.35, 2.85, 3.3,
@@ -189,7 +189,7 @@ s = slide()
 title(s, "Why Existing Tools Fall Short", "None of them target the 30-second startup spike")
 rows = [
     ("Strategy", "Startup", "Steady-state waste", "Disruption"),
-    ("Static peak sizing", "Fast", "High (~70% idle)", "None"),
+    ("Static peak sizing", "Fast", "High (~90% idle)", "None"),
     ("Static steady-state sizing", "Throttled", "Low", "None"),
     ("OpenShift VPA", "Slow to react", "Medium (days/weeks)", "Recreate / in-place"),
     ("Node consolidation (Karpenter)", "Fast-ish", "Low", "Evictions + re-warm"),
@@ -238,7 +238,7 @@ notes(s, "The /resize subresource accepts only container resources; the kubelet 
 # SLIDE 6 — SOLUTION ARCHITECTURE
 # ========================================================================
 s = slide()
-title(s, "Flexible & Cost-Efficient Solution Architecture", "Mutating webhook inflates → controller shrinks in place")
+title(s, "Solution Architecture", "Mutating webhook inflates, controller shrinks in place")
 steps = [
     ("1 · Baseline", "Deployment\n500m/500m", LIGHT, DARK),
     ("2 · Policy", "CR: selector\n+ 2000m + Ready", RED_BG, RED),
@@ -306,7 +306,7 @@ notes(s, "Release is triggered by Ready, actuated in place, with zero disruption
 # SLIDE 9 — TWO-PHASE LIFECYCLE
 # ========================================================================
 s = slide()
-title(s, "Two Main Phases", "Start-up phase (boost) → post-ready phase (shrink)")
+title(s, "Two Main Phases", "Startup phase (boost), then post-ready phase (shrink)")
 # phase labels (vertical)
 card(s, 0.3, 1.2, 0.35, 2.0, "Start-Up\nPhase", fill=RED, tc=WHITE, size=10, bold=True)
 card(s, 0.3, 3.4, 0.35, 2.0, "Post-Ready\nPhase", fill=GREEN, tc=WHITE, size=10, bold=True)
@@ -461,7 +461,7 @@ for i, row in enumerate(rows):
                 r.font.size = Pt(12)
                 if i == 0: r.font.bold = True
 card(s, 0.4, 4.5, 9.2, 0.7,
-     "Startup CPU boost is the only option that keeps existing binaries AND resizes in place with zero eviction",
+     "Startup CPU boost is the only option that keeps existing binaries and resizes in place with zero eviction",
      fill=GREEN_BG, tc=GREEN, size=11, bold=True)
 notes(s, "Boost vs VPA vs Quarkus: time scale and disruption decide.")
 

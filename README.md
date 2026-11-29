@@ -3,12 +3,11 @@
 **Taming Java & AI startup CPU spikes with In-Place Pod Vertical Scaling.**
 
 Enterprise Java (Spring Boot / Red Hat build of OpenJDK), .NET, Node.js, and Python AI
-workloads need a large CPU burst for 15–60 seconds at startup, then sit nearly idle. Sizing
-pods for the peak wastes ~70% of cluster vCPUs; sizing for steady state causes CFS throttling
-and slow scale-outs. This project shows how to decouple boot-time CPU from runtime CPU on
-OpenShift — **a mutating admission webhook inflates pod CPU before scheduling, and a
-controller shrinks it back in place the moment readiness passes** — with **zero restarts and
-zero evictions**.
+workloads need a large CPU burst for 15 to 60 seconds at startup, then sit nearly idle. Sizing
+pods for the peak leaves ~90% of reserved vCPU idle; sizing for steady state causes CFS
+throttling and slow scale-outs. This project decouples boot-time CPU from runtime CPU: a
+mutating admission webhook inflates pod CPU before scheduling, and a controller shrinks it
+back in place once readiness passes. No pod is restarted or evicted.
 
 > 🎯 **Measured result (real Spring Boot workload):** the same app starts **~3× faster**
 > (16.7 s vs 49.7 s, mean of 3 runs) and is reverted to its 500m baseline with **0 restarts**.
@@ -93,7 +92,7 @@ See the [paper](deliverables/zero-waste-cold-starts-paper.docx) and
 
 ## Measured results
 
-A real Spring Boot 3.3 (Java 21) + JPA + H2 service seeding 2,000,000 records at startup, on a
+A real Spring Boot 3.3.5 (Java 21) + JPA + H2 service seeding 2,000,000 records at startup, on a
 kind cluster (Kubernetes v1.34). Same image and 500m baseline; only the boost label differs.
 OpenShift is the intended deployment context (see the scope note in [RESULTS.md](RESULTS.md)).
 
@@ -102,7 +101,7 @@ OpenShift is the intended deployment context (see the scope note in [RESULTS.md]
 | Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **16.7 s** (σ 0.6) | 500m (`cpu.max 50000/100000`) | **0** |
 | Control (500m) | 500m (0.5 vCPU) | **49.7 s** (σ 3.1) | 500m | 0 |
 
-**~3× faster cold start, zero restarts, zero evictions.** The real JVM's
+**~3× faster cold start, no restarts, no evictions.** The real JVM's
 `Runtime.availableProcessors()` reports `2` during boost and `1` for control — the
 `ActiveProcessorCount` mechanism discussed throughout.
 

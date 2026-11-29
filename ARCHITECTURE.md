@@ -99,7 +99,7 @@ Content-Type: application/strategic-merge-patch+json
 
 ## Demo workload
 
-A **real Spring Boot 3.3 (Java 21) service** — `spring-boot-starter-web` + Spring Data JPA + H2 +
+A **real Spring Boot 3.3.5 (Java 21) service** using `spring-boot-starter-web` + Spring Data JPA + H2 +
 Actuator. On startup it seeds 2,000,000 reference records and warms an in-memory index (a normal
 "reference-data load + cache warm" step), then serves a REST API. Because this runs before the
 readiness state flips to `ACCEPTING_TRAFFIC`, time-to-ready includes the full boot. The JVM's

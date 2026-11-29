@@ -46,7 +46,7 @@ logs its own in-process boot time (`boot complete … total N ms`).
   node), so the mean is the honest headline number.
 - **Zero restarts, zero evictions** in all boosted runs: `restartCount = 0` and `Ready` held `True`
   through the shrink.
-- After the in-place shrink the boosted pod's cgroup is `cpu.max = 50000 100000` (= 500m).
+- After the in-place shrink the boosted pod's cgroup is `cpu.max = 50000/100000` (= 500m).
 
 ## What the JVM actually saw
 
