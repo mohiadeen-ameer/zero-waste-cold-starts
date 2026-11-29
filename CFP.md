@@ -47,8 +47,9 @@ It adapts the startup-CPU-boost pattern popularized by Google's `kube-startup-cp
 using In-Place Pod Vertical Scaling (the `pods/resize` subresource): a mutating webhook injects extra
 vCPU at pod creation, and a controller reverts it once the readiness probe goes green. You will learn
 the FeatureGate, SCC, and RBAC setup, the JVM thread-pool trade-off after scale-down, and HPA
-stabilization tuning. We share a measured result on a real Spring Boot workload: a ~3× faster cold
-start (16.7 s vs 49.7 s, mean of 3 runs) with no restarts or evictions.
+stabilization tuning. We share measured results on real workloads: a Spring Boot service (~3× faster
+cold start: 16.7 s vs 49.7 s, N=3) and a Python spaCy NLP service (~1.7×: 18.3 s vs 30.7 s, N=3), with
+no restarts or evictions.
 
 > **Scope note:** the benchmark is a real Spring Boot (JVM) workload, validated on **kind (Kubernetes
 > 1.34)** and **OpenShift Local 5.0 (Kubernetes 1.36, RHCOS 10.2, CRI-O)**. The same boost is measured
