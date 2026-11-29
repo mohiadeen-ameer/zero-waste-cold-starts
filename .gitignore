@@ -1,0 +1,18 @@
+# Local environment (machine-specific absolute paths)
+.envrc
+
+# Kubernetes / cluster local state
+.kubeconfig
+.kube/
+
+# Generated at deploy time (environment-specific)
+deploy/certs/
+deploy/webhook.yaml
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+*.swp

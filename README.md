@@ -1,0 +1,125 @@
+# Zero-Waste Cold Starts on OpenShift
+
+**Taming Java & AI startup CPU spikes with In-Place Pod Vertical Scaling.**
+
+Enterprise Java (Spring Boot / Red Hat build of OpenJDK), .NET, Node.js, and Python AI
+workloads need a large CPU burst for 15–60 seconds at startup, then sit nearly idle. Sizing
+pods for the peak wastes ~70% of cluster vCPUs; sizing for steady state causes CFS throttling
+and slow scale-outs. This project shows how to decouple boot-time CPU from runtime CPU on
+OpenShift — **a mutating admission webhook inflates pod CPU before scheduling, and a
+controller shrinks it back in place the moment readiness passes** — with **zero restarts and
+zero evictions**.
+
+> 🎯 **Measured result:** the same workload starts **5.6× faster** (20 s vs 116 s) and is
+> reverted to its 500m baseline with **0 restarts**. See [RESULTS.md](RESULTS.md).
+
+---
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User / Deployment
+    participant API as kube-apiserver
+    participant WH as Mutating Webhook
+    participant SCH as Scheduler
+    participant KL as Kubelet
+    participant CTL as Resize Controller
+
+    U->>API: CREATE Pod (baseline 500m/500m, label boost=java-startup)
+    API->>WH: AdmissionReview (CREATE)
+    WH->>WH: Match StartupCPUBoost policy (selector + target CPU + release)
+    WH-->>API: JSONPatch: inflate requests/limits to 2000m + record originals
+    API->>SCH: Schedule pod (sees 2000m request → node with spare CPU)
+    SCH->>KL: Bind pod
+    KL->>KL: Start container @ 2 vCPU → fast boot
+    Note over KL: readinessProbe passes → Ready=True
+    CTL->>API: watch: pod is Ready
+    CTL->>API: PATCH pods/resize → 500m/500m
+    API->>KL: UpdateContainerResources
+    KL->>KL: cgroup cpu.max = 50000/100000 (no restart)
+    Note over KL: steady state @ baseline CPU, 0 restarts, 0 evictions
+```
+
+Components:
+
+| Component | Role |
+|-----------|------|
+| **StartupCPUBoost** (CRD) | Declarative policy: pod selector, target CPU, release trigger |
+| **Mutating admission webhook** | Inflates CPU at pod CREATE (before scheduling) |
+| **Resize controller** | Watches pods and shrinks CPU back via `pods/resize` on Ready |
+| **Demo app** | Bimodal CPU workload (startup spike → idle) used for the benchmark |
+
+## Repository layout
+
+```
+controller/   Node.js webhook + resize controller (zero third-party deps)
+app/          Bimodal CPU demo workload (startup spike → idle)
+deploy/       CRD, RBAC, controller, webhook, boost policy, demo manifests
+tools/        Paper/deck generators + live demo observer
+deliverables/ Red Hat Summit paper (.docx) and 12-slide deck (.pptx)
+CFP.md        Complete copy-paste CFP submission
+BLOG.md       Blog post
+RESULTS.md    Full benchmark results and raw evidence
+```
+
+## Quick start
+
+```sh
+make cluster   # local kind cluster (K8s >=1.27 + resize gate; >=1.33 has it by default)
+make images    # build controller + demo images
+make load      # load images into kind
+make deploy    # CRD + RBAC + controller + TLS cert + webhook
+make demo      # boost policy + boosted & control workloads
+make observe   # watch BOOST → RELEASE lifecycle in the controller logs
+```
+
+See the [paper](deliverables/zero-waste-cold-starts-paper.docx) and
+[deck](deliverables/zero-waste-cold-starts-deck.pptx) for the full technical write-up.
+
+## How it works
+
+1. **Baseline manifests** — the Deployment declares CPU for steady state only (e.g., 500m/500m).
+2. **Boost policy** — a `StartupCPUBoost` CR selects pods by label and defines the target CPU
+   (e.g., `2000m`) and a release trigger (`Ready` condition and/or fixed duration).
+3. **Pre-scheduling mutation** — on pod CREATE, the webhook emits a JSONPatch that raises
+   `resources.requests.cpu` and `resources.limits.cpu` and records the original values in
+   annotations, so the scheduler places the pod on a node with genuine spare capacity.
+4. **In-place scale-down** — once the pod's `Ready` condition is True, the controller PATCHes
+   the `pods/resize` subresource; the kubelet updates the container's cgroup quota live without
+   restarting the container or dropping connections.
+
+## Measured results
+
+Identical workloads, same 500m steady-state sizing; only the boost label differs:
+
+| Workload | CPU during startup | Time to Ready | CPU after Ready | Restarts |
+| --- | --- | --- | --- | --- |
+| Boosted (500m → 2000m → 500m) | 2000m (2 vCPU) | **~20 s** | 500m (`cpu.max 50000/100000`) | **0** |
+| Control (500m) | 500m (0.5 vCPU) | **~116 s** | 500m | 0 |
+
+**5.6× faster cold start, zero restarts, zero evictions.** The app logs the cgroup-derived CPU
+count exactly as the JVM computes `ActiveProcessorCount`: `2` during boost, `1` after the shrink.
+
+## Production guardrails
+
+- **SCC & RBAC** — run the controller in a dedicated namespace under `restricted-v2` SCC; grant a
+  ClusterRole scoped to `pods`, `pods/resize`, and `startupcpuboosts` only.
+- **JVM thread-pool bloat** — OpenJDK sizes GC/JIT/ForkJoin pools from the boot-time quota; set
+  `-XX:ActiveProcessorCount=<steady-state-cores>` so the shrink doesn't leave oversized pools.
+- **HPA** — tune `behavior.scaleUp.stabilizationWindowSeconds` so boot bursts don't trigger
+  cascading scale-outs.
+- **Memory** — boost CPU only; memory limits cannot safely shrink in place (OOM risk).
+- **Cluster Autoscaler** — prefer static node pools or deliberate headroom; boosted requests can
+  otherwise trigger node churn.
+
+## Kubernetes feature gate
+
+In-place resize requires `InPlacePodVerticalScaling` (alpha 1.27 → beta 1.28 → default-on 1.33 →
+GA 1.35). On OpenShift, enable it via a `CustomNoUpgrade` FeatureSet in the `FeatureGate` object.
+This repo enables it on kind via `kind-config.yaml`.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE).
