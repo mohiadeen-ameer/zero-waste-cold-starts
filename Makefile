@@ -20,6 +20,7 @@ load:
 
 ## Deploy CRD, RBAC, controller, TLS cert, and webhook
 deploy:
+	kubectl create namespace $(NS) --dry-run=client -o yaml | kubectl apply -f -
 	kubectl apply -f deploy/crd.yaml
 	kubectl apply -f deploy/rbac.yaml
 	kubectl apply -f deploy/controller.yaml
